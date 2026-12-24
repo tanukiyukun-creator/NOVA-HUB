@@ -262,7 +262,6 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
   if(p.type==="game"&&gameHtml){
     res.status(200);
     res.setHeader("Content-Type","text/html; charset=utf-8");
-    res.setHeader("Content-Disposition","inline");
     res.setHeader("X-Content-Type-Options","nosniff");
     res.setHeader("Cache-Control","no-store");
     return res.send(gameHtml);
