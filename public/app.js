@@ -80,8 +80,19 @@ function render(){
   }).join(""):"<div class='card'>まだ作品がありません。</div>";
 }
 
+function cloudinaryMediaUrl(p){
+  var s=String(p&&p.fileUrl||"");
+  if(!(s.indexOf("https://res.cloudinary.com/")===0||s.indexOf("http://res.cloudinary.com/")===0))return "";
+  if(p.type==="video"&&s.indexOf("/video/upload/")>=0){
+    if(s.indexOf("/video/upload/f_mp4,vc_h264/")<0){
+      s=s.replace("/video/upload/","/video/upload/f_mp4,vc_h264/");
+    }
+  }
+  return s;
+}
 function mediaUrl(p){
-  return "/api/posts/"+encodeURIComponent(p.id)+"/file";
+  var direct=cloudinaryMediaUrl(p);
+  return direct||("/api/posts/"+encodeURIComponent(p.id)+"/file");
 }
 function thumbnailUrl(p){
   return p.thumbnailUrl ? "/api/posts/"+encodeURIComponent(p.id)+"/thumbnail" : (p.fileUrl&&p.type==="image" ? mediaUrl(p) : "");
@@ -100,7 +111,7 @@ async function openWork(id,type){
   var modal=$("viewerModal"),title=$("viewerTitle"),body=$("viewerBody");
   var p=posts.find(function(x){return String(x.id)===String(id);}); if(!p)return;
   title.textContent=p.title;
-  var url="/api/posts/"+encodeURIComponent(id)+"/file";
+  var url=mediaUrl(p);
   var media=type==="image"
     ? '<img class="viewerImage" src="'+url+'" alt="">'
     : type==="video"
