@@ -8,6 +8,7 @@ const fs=require("fs");
 const path=require("path");
 
 const app=express();
+app.set("trust proxy",1);
 const PORT=process.env.PORT||10000;
 const useDB=!!process.env.DATABASE_URL;
 const data=path.join(__dirname,"data");
@@ -81,7 +82,8 @@ app.use(session({
   secret:process.env.SESSION_SECRET||"change-this-session-secret",
   resave:false,
   saveUninitialized:false,
-  cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:1000*60*60*24*30},
+  rolling:true,
+  cookie:{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",maxAge:1000*60*60*24*365},
   ...(pool?{store:new pgSession({pool,tableName:"user_sessions",createTableIfMissing:true})}:{})
 }));
 app.use("/uploads",express.static(uploads));
