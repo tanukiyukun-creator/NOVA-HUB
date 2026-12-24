@@ -271,17 +271,12 @@ app.get("/game/:id",async(req,res)=>{
 
     if(!html)return res.status(404).type("html").send("<!doctype html><html><body style='margin:0;background:#111;color:#fff;font-family:sans-serif;padding:24px'>ゲームHTMLが保存されていません。</body></html>");
 
-    // 外部CDNやFirebaseのモジュールは元のHTMLのまま動かす。
-    // 相対パスだけはNOVA HUBのルートを基準にする。
-    if(!/<base[\\s>]/i.test(html) && /<head[\\s>]/i.test(html)){
-      html=html.replace(/<head([^>]*)>/i,'<head$1><base href="'+req.protocol+'://'+req.get("host")+'/">');
-    }
-
+    // ゲームHTMLは元ファイルをそのまま返す。
+    // Content-Security-Policyや強制baseは入れず、ゲーム自身の参照先を壊さない。
     res.status(200);
     res.type("html");
     res.setHeader("X-Content-Type-Options","nosniff");
     res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
-    res.setHeader("Content-Security-Policy","default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; img-src * data: blob: https:; media-src * data: blob: https:; connect-src * data: blob: https:; font-src * data: blob: https:; script-src * data: blob: 'unsafe-inline' 'unsafe-eval'; style-src * data: blob: 'unsafe-inline' https:;");
     return res.send(html);
   }catch(e){
     console.error("game route error:",e);
