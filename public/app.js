@@ -95,7 +95,7 @@ async function openWork(id,type){
     ? '<img class="viewerImage" src="'+url+'" alt="">'
     : type==="video"
       ? '<video class="viewerVideo" controls playsinline preload="metadata"><source src="'+url+'"></video>'
-      : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
+      : '<iframe class="viewerFrame" id="gameFrame" src="about:blank" allowfullscreen></iframe>';
 
   var related=posts.filter(function(x){return String(x.id)!==String(id);}).slice(0,8);
   var relatedHtml=related.length?related.map(function(x){
@@ -130,6 +130,27 @@ async function openWork(id,type){
     '</div>';
 
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
+
+  // ゲームはiframeのURLへ直接遷移させず、HTMLを取得してsrcdocへ流し込む。
+  // これならブラウザがHTMLファイルを「ダウンロード」と判定しても、
+  // NOVA HUBの画面内でゲームとして実行できる。
+  if(type==="game"){
+    var gf=$("gameFrame");
+    if(gf){
+      gf.srcdoc='<div style="font-family:sans-serif;padding:24px;background:#111;color:#fff">ゲームを読み込み中…</div>';
+      try{
+        var gr=await fetch(url,{credentials:"same-origin",cache:"no-store"});
+        var html=await gr.text();
+        if(!gr.ok)throw new Error(html||"ゲームを読み込めませんでした");
+        if(!/<html[\\s>]/i.test(html)){
+          html='<!doctype html><html><head><meta charset="utf-8"><base href="'+location.origin+'/"></head><body>'+html+'</body></html>';
+        }
+        gf.srcdoc=html;
+      }catch(e){
+        gf.srcdoc='<div style="font-family:sans-serif;padding:24px;color:#fff;background:#111"><h2>ゲームを表示できません</h2><p>'+esc(String(e.message||e))+'</p></div>';
+      }
+    }
+  }
   try{await api("/api/posts/"+encodeURIComponent(id)+"/view");p.viewsCount=Number(p.viewsCount||0)+1;}catch(e){}
   if(p.commentsEnabled!==false)loadComments(id);
 
