@@ -91,14 +91,74 @@ async function openWork(id,type){
   var p=posts.find(function(x){return String(x.id)===String(id);}); if(!p)return;
   title.textContent=p.title;
   var url="/api/posts/"+encodeURIComponent(id)+"/file";
-  var media=type==="image"?'<img class="viewerImage" src="'+url+'" alt="">':type==="video"?'<video class="viewerVideo" controls playsinline preload="metadata"><source src="'+url+'"></video>':'<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
-  body.innerHTML='<div class="viewerMedia">'+media+'</div><div class="viewerInfo"><div class="viewerActions"><button data-react="like">👍 '+Number(p.likes||0)+'</button><button data-react="dislike">👎 '+Number(p.dislikes||0)+'</button><button data-save="1">🔖 '+(p.saved?"保存済み":"後で見る")+'</button></div><div class="meta">👤 @'+esc(p.author)+'　👁 '+Number(p.viewsCount||0)+'</div><p>'+esc(p.description||"")+'</p>'+(p.commentsEnabled!==false?'<div class="comments"><h3>コメント</h3><div id="commentList">読み込み中…</div><div class="commentForm"><input id="commentInput" maxlength="1000" placeholder="コメントを入力"><button id="commentSend">送信</button></div></div>':'<p class="muted">この作品ではコメントが無効です。</p>')+'</div>';
+  var media=type==="image"
+    ? '<img class="viewerImage" src="'+url+'" alt="">'
+    : type==="video"
+      ? '<video class="viewerVideo" controls playsinline preload="metadata"><source src="'+url+'"></video>'
+      : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
+
+  var related=posts.filter(function(x){return String(x.id)!==String(id);}).slice(0,8);
+  var relatedHtml=related.length?related.map(function(x){
+    var thumb=x.thumbnailUrl
+      ? '<img src="'+esc(x.thumbnailUrl)+'" alt="">'
+      : (x.fileUrl&&x.type==="image"?'<img src="'+esc(x.fileUrl)+'" alt="">':'<div class="relatedPlaceholder">'+({video:"🎬",game:"🎮",manga:"📖",image:"🖼️"}[x.type]||"📁")+'</div>');
+    return '<button class="relatedCard" type="button" data-related-id="'+esc(x.id)+'" data-related-type="'+esc(x.type)+'">'+thumb+'<span><b>'+esc(x.title)+'</b><small>@'+esc(x.author)+'</small><small>👁 '+Number(x.viewsCount||0)+' 回視聴</small></span></button>';
+  }).join(""):"<p class='muted'>他の作品はありません。</p>";
+
+  body.innerHTML=
+    '<div class="youtubeViewerLayout">'+
+      '<div class="viewerMain">'+
+        '<div class="viewerMedia">'+media+'</div>'+
+        '<h1 class="viewerWorkTitle">'+esc(p.title)+'</h1>'+
+        '<div class="viewerChannelRow">'+
+          (p.avatarUrl?'<img class="viewerAvatar" src="'+esc(p.avatarUrl)+'" alt="">':'<span class="viewerAvatar viewerAvatarFallback">👤</span>')+
+          '<div class="viewerChannelName"><b>@'+esc(p.author)+'</b><small>クリエイター</small></div>'+
+          '<button class="viewerSubscribe" type="button">＋ フォロー</button>'+
+        '</div>'+
+        '<div class="viewerActionRow">'+
+          '<button data-react="like">👍 '+Number(p.likes||0)+'</button>'+
+          '<button data-react="dislike">👎 '+Number(p.dislikes||0)+'</button>'+
+          '<button data-save="1">🔖 '+(p.saved?"保存済み":"後で見る")+'</button>'+
+          '<span class="viewerStats">👁 '+Number(p.viewsCount||0)+' 回視聴</span>'+
+        '</div>'+
+        '<div class="viewerDescription"><b>作品について</b><p>'+esc(p.description||"説明はありません。")+'</p></div>'+
+        (p.commentsEnabled!==false?
+          '<div class="comments youtubeComments"><h2>コメント</h2><div id="commentList">読み込み中…</div><div class="commentForm"><input id="commentInput" maxlength="1000" placeholder="コメントを入力"><button id="commentSend">送信</button></div></div>'
+          :'<div class="viewerDescription"><p class="muted">この作品ではコメントが無効です。</p></div>')+
+      '</div>'+
+      '<aside class="viewerRelated"><h2>おすすめ</h2>'+relatedHtml+'</aside>'+
+    '</div>';
+
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
   try{await api("/api/posts/"+encodeURIComponent(id)+"/view");p.viewsCount=Number(p.viewsCount||0)+1;}catch(e){}
   if(p.commentsEnabled!==false)loadComments(id);
-  body.querySelectorAll("[data-react]").forEach(function(b){b.addEventListener("click",async function(){var r=b.getAttribute("data-react");var next=p.myReaction===r?"none":r;await api("/api/posts/"+encodeURIComponent(id)+"/reaction",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reaction:next})});p.myReaction=next;p.likes=Number(p.likes||0)+(next==="like"?1:0)-(r==="like"&&next!=="like"?1:0);p.dislikes=Number(p.dislikes||0)+(next==="dislike"?1:0)-(r==="dislike"&&next!=="dislike"?1:0);render();openWork(id,type);});});
-  body.querySelector("[data-save]").addEventListener("click",async function(){var r=await api("/api/posts/"+encodeURIComponent(id)+"/save",{method:"POST"});p.saved=r.saved;render();openWork(id,type);});
-  var send=body.querySelector("#commentSend");if(send)send.addEventListener("click",async function(){var input=$("commentInput");if(!input.value.trim())return;await api("/api/posts/"+encodeURIComponent(id)+"/comments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:input.value})});input.value="";loadComments(id);});
+
+  body.querySelectorAll("[data-react]").forEach(function(b){
+    b.addEventListener("click",async function(){
+      var r=b.getAttribute("data-react"),next=p.myReaction===r?"none":r;
+      try{
+        await api("/api/posts/"+encodeURIComponent(id)+"/reaction",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reaction:next})});
+        p.myReaction=next;
+        p.likes=Number(p.likes||0)+(next==="like"?1:0)-(r==="like"&&next!=="like"?1:0);
+        p.dislikes=Number(p.dislikes||0)+(next==="dislike"?1:0)-(r==="dislike"&&next!=="dislike"?1:0);
+        render();openWork(id,type);
+      }catch(e){}
+    });
+  });
+  var saveBtn=body.querySelector("[data-save]");
+  if(saveBtn)saveBtn.addEventListener("click",async function(){
+    var r=await api("/api/posts/"+encodeURIComponent(id)+"/save",{method:"POST"});
+    p.saved=r.saved;render();openWork(id,type);
+  });
+  var send=body.querySelector("#commentSend");
+  if(send)send.addEventListener("click",async function(){
+    var input=$("commentInput");if(!input.value.trim())return;
+    await api("/api/posts/"+encodeURIComponent(id)+"/comments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:input.value})});
+    input.value="";loadComments(id);
+  });
+  body.querySelectorAll("[data-related-id]").forEach(function(b){
+    b.addEventListener("click",function(){openWork(b.getAttribute("data-related-id"),b.getAttribute("data-related-type"));});
+  });
 }
 async function loadComments(id){
   var box=$("commentList");if(!box)return;
