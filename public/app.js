@@ -1,4 +1,4 @@
-let me=null,register=false,posts=[];
+let me=null,register=false,posts=[],feedSort="recommended";
 
 function $(id){return document.getElementById(id);}
 
@@ -56,6 +56,8 @@ function render(){
   var q=($("q").value||"").toLowerCase(),f=$("f").value;
   var icons={manga:"📖",game:"🎮",video:"🎬",image:"🖼️"};
   var filtered=posts.filter(function(p){return (!f||p.type===f)&&((p.title+" "+p.description+" "+p.author).toLowerCase().indexOf(q)>=0);});
+  if(feedSort==="new") filtered.sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
+  if(feedSort==="popular") filtered.sort(function(a,b){return Number(b.viewsCount||0)-Number(a.viewsCount||0);});
   $("posts").innerHTML=filtered.length?filtered.map(function(p){
     var preview=p.thumbnailUrl?'<img class="postPreview" src="'+esc(p.thumbnailUrl)+'" alt="">':(p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+esc(p.fileUrl)+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>");
     return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">'+(p.avatarUrl?'<img class="avatarMini" src="'+esc(p.avatarUrl)+'" alt="">':"👤")+' @'+esc(p.author)+'</div><div class="statsLine">👁 '+Number(p.viewsCount||0)+'　👍 '+Number(p.likes||0)+'　👎 '+Number(p.dislikes||0)+'</div><button type="button" class="openWork" data-open-id="'+esc(p.id)+'" data-open-type="'+esc(p.type)+'">作品を開く</button></article>';
@@ -170,6 +172,11 @@ document.addEventListener("DOMContentLoaded",function(){
   });
   $("heroCreate").addEventListener("click",function(){show("create");});
   $("heroSearch").addEventListener("click",function(){$("q").focus();});
+  $("sideTrending").addEventListener("click",function(){feedSort="popular";document.querySelectorAll(".feedTab").forEach(function(x){x.classList.toggle("active",x.dataset.sort==="popular")});render();});
+  $("sideNew").addEventListener("click",function(){feedSort="new";document.querySelectorAll(".feedTab").forEach(function(x){x.classList.toggle("active",x.dataset.sort==="new")});render();});
+  $("sideSaved").addEventListener("click",async function(){try{var d=await api("/api/saved");posts=d.posts||[];render();}catch(e){console.error(e);}});
+  document.querySelectorAll("[data-cat]").forEach(function(b){b.addEventListener("click",function(){$("f").value=b.dataset.cat;render();});});
+  document.querySelectorAll(".feedTab").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedTab").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
   $("navProfile").addEventListener("click",function(){show("profile");});
   $("profileSubmit").addEventListener("click",saveProfile);
   $("thumbnail").addEventListener("change",function(){var f=$("thumbnail").files[0];$("thumbnailName").textContent=f?"✓ "+f.name:"＋ サムネイル画像を選択";});
