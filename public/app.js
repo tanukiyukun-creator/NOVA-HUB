@@ -104,7 +104,7 @@ async function openWork(id,type){
   var media=type==="image"
     ? '<img class="viewerImage" src="'+url+'" alt="">'
     : type==="video"
-      ? '<video class="viewerVideo" controls playsinline preload="metadata"><source src="'+url+'"></video>'
+      ? '<video class="viewerVideo" controls playsinline webkit-playsinline preload="metadata" src="'+url+'" type="video/mp4"></video>'
       : type==="game"
         ? '<iframe class="viewerFrame" id="gameFrame" src="about:blank" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
         : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
@@ -142,6 +142,16 @@ async function openWork(id,type){
     '</div>';
 
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
+  if(type==="video"){
+    var vv=body.querySelector(".viewerVideo");
+    if(vv){
+      vv.addEventListener("error",function(){
+        var err=vv.error;
+        var code=err&&err.code?String(err.code):"unknown";
+        vv.insertAdjacentHTML("afterend",'<div class="mediaError">動画を再生できませんでした。もう一度開き直してください。（エラー '+esc(code)+'）</div>');
+      },{once:true});
+    }
+  }
 
   if(type==="game"){
     var gf=$("gameFrame");
