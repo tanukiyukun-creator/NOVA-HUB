@@ -12,6 +12,7 @@
     "express-session": "^1.18.1",
     "multer": "^1.4.5-lts.1",
     "pg": "^8.16.3",
-    "cloudinary": "^2.7.0"
+    "cloudinary": "^2.7.0",
+    "streamifier": "^0.1.1"
   }
 }
