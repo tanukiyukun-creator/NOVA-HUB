@@ -255,14 +255,31 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
   if(/^https?:\/\//i.test(p.fileUrl)){
     if(p.type==="game"){
       try{
-        const remote=await fetch(p.fileUrl);
+        const remote=await fetch(p.fileUrl,{redirect:"follow"});
         if(!remote.ok)return res.status(502).send("ゲームファイルを読み込めませんでした");
-        const body=await remote.text();
+        let body=await remote.text();
+
+        // Cloudinaryのraw配信はダウンロード用ヘッダーになる場合があるため、
+        // NOVA HUB側でHTMLとして再配信する。相対パスの画像・JS・CSSも動くようbaseを追加。
+        if(!/<html[\\s>]/i.test(body) && !/<body[\\s>]/i.test(body)){
+          return res.status(415).send("ゲームのHTMLファイルを読み込めませんでした");
+        }
+        const baseUrl=p.fileUrl.substring(0,p.fileUrl.lastIndexOf("/")+1);
+        if(!/<base[\\s>]/i.test(body)){
+          if(/<head[\\s>]/i.test(body)){
+            body=body.replace(/<head([^>]*)>/i,'<head$1><base href="'+baseUrl.replace(/"/g,"&quot;")+'">');
+          }else{
+            body='<head><base href="'+baseUrl.replace(/"/g,"&quot;")+'"></head>'+body;
+          }
+        }
+        res.status(200);
         res.setHeader("Content-Type","text/html; charset=utf-8");
         res.setHeader("Content-Disposition","inline");
         res.setHeader("X-Content-Type-Options","nosniff");
+        res.setHeader("Cache-Control","no-store");
         return res.send(body);
       }catch(e){
+        console.error("game proxy error:",e);
         return res.status(502).send("ゲームファイルの読み込みに失敗しました");
       }
     }
