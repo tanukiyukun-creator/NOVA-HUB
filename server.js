@@ -275,6 +275,8 @@ app.get("/game/:id",async(req,res)=>{
     // Content-Security-Policyや強制baseは入れず、ゲーム自身の参照先を壊さない。
     res.status(200);
     res.type("html");
+    res.setHeader("Content-Type","text/html; charset=utf-8");
+    res.setHeader("Content-Disposition","inline; filename=\"game.html\"");
     res.setHeader("X-Content-Type-Options","nosniff");
     res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
     return res.send(html);
