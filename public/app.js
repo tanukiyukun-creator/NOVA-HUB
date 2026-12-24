@@ -87,6 +87,10 @@ function cloudinaryMediaUrl(p){
     if(s.indexOf("/video/upload/f_mp4,vc_h264/")<0){
       s=s.replace("/video/upload/","/video/upload/f_mp4,vc_h264/");
     }
+    // Cloudinaryは拡張子も変換指定として扱えるため、iPad/Safari向けに
+    // 必ずMP4として配信させる。
+    s=s.replace(/\.(mp4|mov|m4v|webm|avi|mkv)(\?.*)?$/i,".mp4$2");
+    if(!/\.mp4(?:\?.*)?$/i.test(s))s+=".mp4";
   }
   return s;
 }
