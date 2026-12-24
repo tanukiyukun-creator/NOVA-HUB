@@ -132,7 +132,14 @@ app.use(session({
   ...(pool?{store:new pgSession({pool,tableName:"user_sessions",createTableIfMissing:true})}:{})
 }));
 app.use("/uploads",express.static(uploads));
-app.use(express.static(path.join(__dirname,"public")));
+app.use(express.static(path.join(__dirname,"public"),{
+  setHeaders(res,filePath){
+    // HTML/JS/CSSをブラウザやRender/CDNに古い状態で残さない。
+    // 特にゲーム表示処理の更新を確実に反映させるため、公開ファイルは常に最新を取得させる。
+    res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
+    res.setHeader("Pragma","no-cache");
+  }
+}));
 
 const login=async(req,res,next)=>{
   if(!req.session.uid)return res.status(401).json({error:"ログインが必要です"});
