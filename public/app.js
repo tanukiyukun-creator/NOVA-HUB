@@ -96,7 +96,7 @@ async function openWork(id,type){
     : type==="video"
       ? '<video class="viewerVideo" controls playsinline preload="metadata"><source src="'+url+'"></video>'
       : type==="game"
-        ? '<iframe class="viewerFrame" id="gameFrame" src="about:blank" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
+        ? '<iframe class="viewerFrame" id="gameFrame" src="'+url+'" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
         : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
 
   var related=posts.filter(function(x){return String(x.id)!==String(id);}).slice(0,8);
