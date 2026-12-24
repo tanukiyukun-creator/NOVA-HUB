@@ -172,7 +172,8 @@ document.addEventListener("DOMContentLoaded",function(){
   document.querySelectorAll("[data-cat]").forEach(function(b){b.addEventListener("click",function(){ currentFilter=b.dataset.cat; document.querySelectorAll("[data-cat]").forEach(function(x){x.classList.remove("active")}); b.classList.add("active"); render();});});
   document.querySelectorAll(".feedSortChip").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedSortChip").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
   document.querySelectorAll(".feedTab").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedTab").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
-  $("navProfile").addEventListener("click",function(){show("profile");});
+  $("navProfile").addEventListener("click",function(){show(me?"profile":"auth");});
+  $("profileLogout").addEventListener("click",async function(){await api("/api/logout",{method:"POST"});me=null;update();show("auth");});
   $("profileSubmit").addEventListener("click",saveProfile);
   $("thumbnail").addEventListener("change",function(){var f=$("thumbnail").files[0];$("thumbnailName").textContent=f?"✓ "+f.name:"＋ サムネイル画像を選択";});
   $("file").addEventListener("change",function(){updateFileName();var f=$("file").files[0];if(f&&$("type").value==="video"){var u=URL.createObjectURL(f);$("thumbVideo").src=u;$("videoThumbBox").classList.remove("hidden");}});
