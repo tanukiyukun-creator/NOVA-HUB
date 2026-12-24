@@ -342,6 +342,23 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
   res.json({post:p});
 });
 
+app.post("/api/profile",login,(useCloudinary?memoryUpload:upload).single("avatar"),async(req,res)=>{
+  const bio=String(req.body.bio||"").slice(0,500);
+  let avatarUrl=null;
+  if(req.file){
+    if(useCloudinary){
+      const r=await new Promise((resolve,reject)=>{
+        const st=cloudinary.uploader.upload_stream({folder:"nova-hub/avatars",resource_type:"image"},(err,result)=>err?reject(err):resolve(result));
+        streamifier.createReadStream(req.file.buffer).pipe(st);
+      });
+      avatarUrl=r.secure_url;
+    }else avatarUrl="/uploads/"+req.file.filename;
+  }
+  if(useDB){
+    await pool.query("INSERT INTO profiles(user_id,avatar_url,bio) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET avatar_url=COALESCE(EXCLUDED.avatar_url,profiles.avatar_url),bio=EXCLUDED.bio",[req.session.uid,avatarUrl,bio]);
+  }
+  res.json({ok:true,avatarUrl,bio});
+});
 app.get("/api/admin/stats",admin,async(req,res)=>{
   const p=await getPosts();
   const u=await getUsers();
