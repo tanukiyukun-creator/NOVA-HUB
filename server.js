@@ -408,9 +408,11 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
 
       let contentType;
       if(p.type==="video"){
-        const remoteType=(remote.headers.get("content-type")||"").split(";")[0].toLowerCase();
         const ext=(p.fileUrl.match(/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i)||[])[1]?.toLowerCase();
-        contentType=(remoteType&&remoteType.startsWith("video/")?remoteType:(ext==="webm"?"video/webm":ext==="mov"?"video/quicktime":"video/mp4"));
+        const extType=ext==="webm"?"video/webm":ext==="mov"?"video/quicktime":"video/mp4";
+        const remoteType=(remote.headers.get("content-type")||"").split(";")[0].toLowerCase();
+        contentType=extType;
+        if(remoteType==="video/mp4"||remoteType==="video/webm"||remoteType==="video/quicktime")contentType=remoteType;
       }
       else if(p.type==="image") contentType=remote.headers.get("content-type")?.split(";")[0]||"image/jpeg";
       else if(p.type==="manga") contentType=remote.headers.get("content-type")?.split(";")[0]||"application/pdf";
@@ -420,7 +422,7 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
       res.setHeader("Content-Type",contentType);
       res.setHeader("Content-Disposition","inline");
       res.setHeader("X-Content-Type-Options","nosniff");
-      res.setHeader("Content-Transfer-Encoding","binary");
+      res.setHeader("Content-Disposition",p.type==="video"?"inline; filename=\"video.mp4\"":"inline");
       res.setHeader("Cache-Control","no-store, no-transform");
       res.setHeader("Accept-Ranges","bytes");
       for(const h of ["content-length","content-range","etag","last-modified"]){
@@ -429,7 +431,9 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
       }
       if(remote.body){
         const {Readable}=require("stream");
-        return Readable.fromWeb(remote.body).pipe(res);
+        const stream=Readable.fromWeb(remote.body);
+        stream.on("error",e=>{console.error("media stream error:",e);if(!res.headersSent)res.status(502);else res.destroy(e);});
+        return stream.pipe(res);
       }
       return res.end();
     }catch(e){
