@@ -290,6 +290,13 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
             body='<head><base href="'+baseUrl.replace(/"/g,"&quot;")+'"></head>'+body;
           }
         }
+
+        // 既存のCloudinary保存ゲームも、最初に正常取得できた時点で
+        // PostgreSQLへHTML本体を移し、次回からはCloudinaryを経由せず表示する。
+        if(useDB&&p.type==="game"){
+          await pool.query("UPDATE posts SET html_content=$1 WHERE id=$2 AND html_content IS NULL",[body,p.id]);
+        }
+
         res.status(200);
         res.setHeader("Content-Type","text/html; charset=utf-8");
         res.setHeader("Content-Disposition","inline");
