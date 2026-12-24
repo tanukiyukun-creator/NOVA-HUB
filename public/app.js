@@ -1,4 +1,4 @@
-let me=null,register=false,posts=[],feedSort="recommended";
+let me=null,register=false,posts=[],feedSort="recommended",currentFilter="";
 
 function $(id){return document.getElementById(id);}
 
@@ -53,7 +53,7 @@ async function load(){
 }
 
 function render(){
-  var q=($("q").value||"").toLowerCase(),f=$("f").value;
+  var q=($("q").value||"").toLowerCase(),f=currentFilter;
   var icons={manga:"📖",game:"🎮",video:"🎬",image:"🖼️"};
   var filtered=posts.filter(function(p){return (!f||p.type===f)&&((p.title+" "+p.description+" "+p.author).toLowerCase().indexOf(q)>=0);});
   if(feedSort==="new") filtered.sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
@@ -169,9 +169,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(me){await api("/api/logout",{method:"POST"});me=null;update();show("auth");}
     else show("auth");
   });
-  $("heroCreate").addEventListener("click",function(){show("create");});
-  $("heroSearch").addEventListener("click",function(){$("q").focus();});
-  document.querySelectorAll("[data-cat]").forEach(function(b){b.addEventListener("click",function(){ $("f").value=b.dataset.cat; document.querySelectorAll("[data-cat]").forEach(function(x){x.classList.remove("active")}); b.classList.add("active"); render();});});
+  document.querySelectorAll("[data-cat]").forEach(function(b){b.addEventListener("click",function(){ currentFilter=b.dataset.cat; document.querySelectorAll("[data-cat]").forEach(function(x){x.classList.remove("active")}); b.classList.add("active"); render();});});
   document.querySelectorAll(".feedSortChip").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedSortChip").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
   document.querySelectorAll(".feedTab").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedTab").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
   $("navProfile").addEventListener("click",function(){show("profile");});
@@ -184,7 +182,6 @@ document.addEventListener("DOMContentLoaded",function(){
   $("authToggle").addEventListener("click",toggleAuth);
   $("postSubmit").addEventListener("click",function(e){e.preventDefault();post();});
   $("q").addEventListener("input",render);
-  $("f").addEventListener("change",render);
   $("posts").addEventListener("click",function(e){var b=e.target.closest(".openWork");if(b)openWork(b.getAttribute("data-open-id"),b.getAttribute("data-open-type"));});
 
   $("viewerClose").addEventListener("click",closeWork);
