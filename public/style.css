@@ -14,3 +14,45 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .upload{position:relative;overflow:hidden;cursor:pointer}
 .upload input[type="file"]{display:block!important;position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:3}
 .upload span,.upload small{position:relative;z-index:1;pointer-events:none}
+
+/* YouTube-style structure refinement */
+.topLeft{display:flex;align-items:center;gap:14px;min-width:220px}
+.searchArea{display:flex;align-items:center;justify-content:center;gap:10px;flex:1;max-width:760px;margin:0 auto}
+.globalSearch{max-width:none;width:100%;height:42px}
+.voiceSearch{width:42px;height:42px;border:0;border-radius:50%;background:#272727;color:#fff;font-size:10px;padding:0}
+.topbar nav{min-width:300px;justify-content:flex-end}
+.account{font-weight:600}
+.categoryBar{padding:14px 0 16px;gap:12px}
+.chip{background:#f1f1f1;color:#111;border-radius:8px;padding:9px 16px;font-weight:500}
+.chip:hover{background:#ddd;color:#111}
+.chip.active{background:#fff;color:#111;font-weight:700}
+.feedTitle{margin:2px 0 18px}
+.feedTitle h2{font-size:20px;margin:0;font-weight:700}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:38px 20px}
+.grid .card{min-width:0}
+.thumb,.postPreview{height:220px;border-radius:10px;background:#272727}
+.grid .card h3{font-size:16px;line-height:1.4;margin-top:10px}
+.grid .card .meta{font-size:13px;color:#aaa}
+.grid .card .statsLine{font-size:12px;color:#aaa}
+.grid .card .openWork{display:none}
+.grid .card:hover .openWork{display:inline-block}
+@media(min-width:1400px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1000px){.topLeft{min-width:auto}.topbar nav{min-width:auto}.profileTop{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){
+ .topbar{height:60px}
+ .topLeft{gap:7px}
+ .searchArea{max-width:none}
+ .voiceSearch{display:none}
+ .topbar nav{gap:2px}
+ .topbar nav .profileTop,.topbar nav .adminNav{display:none}
+ .globalSearch{height:38px}
+ .categoryBar{top:60px}
+ .feedTitle{margin-top:0}
+}
+@media(max-width:430px){
+ .brand i{display:none}
+ .brand strong{font-size:17px}
+ .topbar .createTop{display:none}
+ .grid{grid-template-columns:1fr}
+ .thumb,.postPreview{height:205px}
+}
