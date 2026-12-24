@@ -104,7 +104,7 @@ async function openWork(id,type){
   var media=type==="image"
     ? '<img class="viewerImage" src="'+url+'" alt="">'
     : type==="video"
-      ? '<video class="viewerVideo" controls playsinline webkit-playsinline preload="metadata" src="'+url+'" type="video/mp4"></video>'
+      ? '<video class="viewerVideo" controls playsinline webkit-playsinline preload="metadata" poster="'+esc(thumbnailUrl(p))+'" src="'+url+'"></video>'
       : type==="game"
         ? '<iframe class="viewerFrame" id="gameFrame" src="about:blank" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
         : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
