@@ -276,7 +276,7 @@ app.get("/game/:id",async(req,res)=>{
     res.status(200);
     res.type("html");
     res.setHeader("Content-Type","text/html; charset=utf-8");
-    res.setHeader("Content-Disposition","inline; filename=\"game.html\"");
+    res.setHeader("Content-Disposition","inline");
     res.setHeader("X-Content-Type-Options","nosniff");
     res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
     return res.send(html);
@@ -406,7 +406,11 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
   }
   let fileUrl=null;
   let publicId=null;
-  if(reqFile){
+  let htmlContent=null;
+  const originalName=String(reqFile?.originalname||"").toLowerCase();
+  const mimeType=String(reqFile?.mimetype||"").toLowerCase();
+  const isHtmlGame=type==="game" && reqFile && (/\\.(html?|xhtml)$/.test(originalName)||mimeType.includes("html"));
+  if(reqFile && !isHtmlGame){
     if(useCloudinary){
       const resourceType=type==="video"?"video":(type==="image"?"image":"raw");
       const uploadResult=await new Promise((resolve,reject)=>{
@@ -418,6 +422,11 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
     }else{
       fileUrl="/uploads/"+reqFile.filename;
     }
+  }
+  if(isHtmlGame){
+    htmlContent=reqFile.buffer.toString("utf8");
+    fileUrl=null;
+    publicId=null;
   }
   let thumbnailUrl=null;
   if(thumbFile){
@@ -432,18 +441,6 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
     }
   }
   const commentsEnabled=String(req.body.commentsEnabled||"true")!=="false";
-  let htmlContent=null;
-  if(type==="game"){
-    const original=String(reqFile?.originalname||"").toLowerCase();
-    const mime=String(reqFile?.mimetype||"").toLowerCase();
-    const isHtml=/\.(html?|xhtml)$/.test(original)||mime.includes("html");
-    if(isHtml&&reqFile){
-      htmlContent=reqFile.buffer.toString("utf8");
-      fileUrl=null;
-      publicId=null;
-    }
-  }
-
   const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,thumbnailUrl,htmlContent,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString()};
   if(useDB)await pool.query(
     "INSERT INTO posts(id,title,description,type,author,author_id,file_url,thumbnail_url,comments_enabled,views_count,html_content,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
