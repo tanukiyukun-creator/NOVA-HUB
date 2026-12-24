@@ -254,13 +254,18 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
 
   // HTMLゲームはCloudinaryのraw配信を使わず、NOVA HUB自身からHTMLとして返す。
   // これにより「HTMLファイルをダウンロード」ではなく、その場でゲームを表示できる。
-  if(p.type==="game"&&p.htmlContent){
+  let gameHtml=p.htmlContent||null;
+  if(p.type==="game"&&useDB){
+    const hr=await pool.query("SELECT html_content AS \"htmlContent\" FROM posts WHERE id=$1",[p.id]);
+    gameHtml=hr.rows[0]?.htmlContent||null;
+  }
+  if(p.type==="game"&&gameHtml){
     res.status(200);
     res.setHeader("Content-Type","text/html; charset=utf-8");
     res.setHeader("Content-Disposition","inline");
     res.setHeader("X-Content-Type-Options","nosniff");
     res.setHeader("Cache-Control","no-store");
-    return res.send(p.htmlContent);
+    return res.send(gameHtml);
   }
 
   // Cloudinary等の外部保存先は、そのままリダイレクトすると
