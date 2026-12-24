@@ -18,9 +18,13 @@ function show(id){
 }
 
 function update(){
-  var b=$("auth");
-  b.textContent=me?"@"+me.username+" / ログアウト":"ログイン";
-  $("adminNav").style.display=me&&me.role==="superadmin"?"inline-flex":"none";
+  var p=$("navProfile");
+  if(p){
+    p.title=me?"ログイン中: @"+me.username:"ログインしていません";
+    p.setAttribute("aria-label",p.title);
+    p.innerHTML=me?'<span class="profileOnlineDot"></span><span class="profileUser">@'+esc(me.username)+'</span>':'👤';
+    p.classList.toggle("loggedIn",!!me);
+  }
 }
 
 async function loadMe(){
