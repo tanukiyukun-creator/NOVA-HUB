@@ -417,22 +417,16 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
       if(!remote.ok&&remote.status!==206)return res.status(502).send("作品ファイルを取得できませんでした");
 
       let contentType;
-      if(p.type==="video"){
-        const ext=(p.fileUrl.match(/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i)||[])[1]?.toLowerCase();
-        const extType=ext==="webm"?"video/webm":ext==="mov"?"video/quicktime":"video/mp4";
-        const remoteType=(remote.headers.get("content-type")||"").split(";")[0].toLowerCase();
-        contentType=extType;
-        if(remoteType==="video/mp4"||remoteType==="video/webm"||remoteType==="video/quicktime")contentType=remoteType;
-      }
-      else if(p.type==="image") contentType=remote.headers.get("content-type")?.split(";")[0]||"image/jpeg";
-      else if(p.type==="manga") contentType=remote.headers.get("content-type")?.split(";")[0]||"application/pdf";
-      else contentType=remote.headers.get("content-type")?.split(";")[0]||"application/octet-stream";
+      const remoteType=(remote.headers.get("content-type")||"").split(";")[0].toLowerCase();
+      if(p.type==="video") contentType="video/mp4";
+      else if(p.type==="image") contentType=remoteType.startsWith("image/")?remoteType:"image/jpeg";
+      else if(p.type==="manga") contentType=remoteType==="application/pdf"||/\.pdf(?:[?#]|$)/i.test(p.fileUrl||"")?"application/pdf":remoteType||"application/octet-stream";
+      else contentType=remoteType||"application/octet-stream";
 
       res.status(remote.status===206?206:200);
       res.setHeader("Content-Type",contentType);
       res.setHeader("Content-Disposition","inline");
       res.setHeader("X-Content-Type-Options","nosniff");
-      res.setHeader("Content-Disposition",p.type==="video"?"inline; filename=\"video.mp4\"":"inline");
       res.setHeader("Cache-Control","no-store, no-transform");
       res.setHeader("Accept-Ranges","bytes");
       for(const h of ["content-length","content-range","etag","last-modified"]){
