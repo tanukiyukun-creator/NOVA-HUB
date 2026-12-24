@@ -53,9 +53,11 @@ async function initDB(){
       thumbnail_url TEXT,
       comments_enabled BOOLEAN NOT NULL DEFAULT TRUE,
       views_count INTEGER NOT NULL DEFAULT 0,
+      html_content TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS thumbnail_url TEXT;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS html_content TEXT;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS views_count INTEGER NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS post_reactions(
@@ -248,7 +250,18 @@ app.get("/api/profile/:username",login,async(req,res)=>{
 app.get("/api/posts/:id/file",login,async(req,res)=>{
   const ps=await getPosts();
   const p=ps.find(x=>x.id===req.params.id);
-  if(!p||!p.fileUrl)return res.status(404).send("作品ファイルがありません");
+  if(!p||(!p.fileUrl&&!p.htmlContent))return res.status(404).send("作品ファイルがありません");
+
+  // HTMLゲームはCloudinaryのraw配信を使わず、NOVA HUB自身からHTMLとして返す。
+  // これにより「HTMLファイルをダウンロード」ではなく、その場でゲームを表示できる。
+  if(p.type==="game"&&p.htmlContent){
+    res.status(200);
+    res.setHeader("Content-Type","text/html; charset=utf-8");
+    res.setHeader("Content-Disposition","inline");
+    res.setHeader("X-Content-Type-Options","nosniff");
+    res.setHeader("Cache-Control","no-store");
+    return res.send(p.htmlContent);
+  }
 
   // Cloudinary等の外部保存先は、そのままリダイレクトすると
   // HTMLゲームが「ダウンロード」扱いになることがあるため、ゲームだけサーバー経由で表示する。
@@ -369,10 +382,22 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
     }
   }
   const commentsEnabled=String(req.body.commentsEnabled||"true")!=="false";
-  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,thumbnailUrl,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString()};
+  let htmlContent=null;
+  if(type==="game"){
+    const original=String(reqFile?.originalname||"").toLowerCase();
+    const mime=String(reqFile?.mimetype||"").toLowerCase();
+    const isHtml=/\.(html?|xhtml)$/.test(original)||mime.includes("html");
+    if(isHtml&&reqFile){
+      htmlContent=reqFile.buffer.toString("utf8");
+      fileUrl=null;
+      publicId=null;
+    }
+  }
+
+  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,thumbnailUrl,htmlContent,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString()};
   if(useDB)await pool.query(
-    "INSERT INTO posts(id,title,description,type,author,author_id,file_url,thumbnail_url,comments_enabled,views_count,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-    [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,p.thumbnailUrl,p.commentsEnabled,p.viewsCount,p.createdAt]
+    "INSERT INTO posts(id,title,description,type,author,author_id,file_url,thumbnail_url,comments_enabled,views_count,html_content,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+    [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,p.thumbnailUrl,p.commentsEnabled,p.viewsCount,p.htmlContent,p.createdAt]
   );
   else{posts.push(p);save("posts.json",posts)}
   res.json({post:p});
