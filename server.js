@@ -10,7 +10,7 @@ const {v2:cloudinary}=require("cloudinary");
 const streamifier=require("streamifier");
 
 function cloudinaryVideoPlaybackUrl(url){
-  if(!/^https?:\\/\\/res\\.cloudinary\\.com\\//i.test(String(url||"")))return url;
+  const s=String(url||"");\n  if(!(s.startsWith("https://res.cloudinary.com/")||s.startsWith("http://res.cloudinary.com/")))return url;
   if(!/\\/video\\/upload\\//i.test(String(url)))return url;
   if(/\\/video\\/upload\\/[^/]*f_mp4[^/]*vc_h264/i.test(String(url)))return url;
   return String(url).replace(/\\/video\\/upload\\//i,"/video/upload/f_mp4,vc_h264/");
