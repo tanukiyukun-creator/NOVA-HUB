@@ -397,7 +397,26 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
         return res.status(502).send("ゲームファイルの読み込みに失敗しました");
       }
     }
-    return res.redirect(p.fileUrl);
+    // 外部保存先へ直接リダイレクトせず、NOVA HUB側で取得してインライン表示する。
+    try{
+      const remote=await fetch(p.fileUrl,{redirect:"follow"});
+      if(!remote.ok)return res.status(502).send("作品ファイルを取得できませんでした");
+      const contentType=remote.headers.get("content-type")||(
+        p.type==="image"?"image/*":
+        p.type==="video"?"video/mp4":
+        p.type==="manga"?"application/pdf":"application/octet-stream"
+      );
+      const buffer=Buffer.from(await remote.arrayBuffer());
+      res.status(200);
+      res.setHeader("Content-Type",contentType.split(";")[0]);
+      res.setHeader("Content-Disposition","inline");
+      res.setHeader("X-Content-Type-Options","nosniff");
+      res.setHeader("Cache-Control","no-store");
+      return res.send(buffer);
+    }catch(e){
+      console.error("media proxy error:",e);
+      return res.status(502).send("作品ファイルの読み込みに失敗しました");
+    }
   }
 
   const filePath=path.join(__dirname,p.fileUrl.replace(/^\/uploads\//,""));
