@@ -104,7 +104,7 @@ async function getUsers(){
 }
 async function getPosts(){
   if(useDB){
-    const r=await pool.query("SELECT id,title,description,type,author,author_id AS \"authorId\",file_url AS \"fileUrl\",thumbnail_url AS \"thumbnailUrl\",comments_enabled AS \"commentsEnabled\",views_count AS \"viewsCount\",created_at AS \"createdAt\" FROM posts ORDER BY created_at DESC");
+    const r=await pool.query("SELECT p.id,p.title,p.description,p.type,p.author,p.author_id AS \"authorId\",p.file_url AS \"fileUrl\",p.thumbnail_url AS \"thumbnailUrl\",p.comments_enabled AS \"commentsEnabled\",p.views_count AS \"viewsCount\",p.created_at AS \"createdAt\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id ORDER BY p.created_at DESC");
     return r.rows.map(x=>({...x,createdAt:new Date(x.createdAt).toISOString(),commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0)}));
   }
   return [...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
