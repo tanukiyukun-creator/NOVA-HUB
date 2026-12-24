@@ -96,7 +96,7 @@ async function openWork(id,type){
     : type==="video"
       ? '<video class="viewerVideo" controls playsinline preload="metadata"><source src="'+url+'"></video>'
       : type==="game"
-        ? '<iframe class="viewerFrame" id="gameFrame" src="'+url+'" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
+        ? '<iframe class="viewerFrame" id="gameFrame" src="about:blank" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
         : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
 
   var related=posts.filter(function(x){return String(x.id)!==String(id);}).slice(0,8);
@@ -150,6 +150,30 @@ async function openWork(id,type){
           html=html.replace(/<head([^>]*)>/i,'<head$1><base href="'+location.origin+'/">');
         }
         gf.srcdoc=html;
+      }catch(e){
+        gf.srcdoc='<div style="font-family:system-ui,sans-serif;padding:24px;background:#111;color:#fff"><h2>ゲームを表示できません</h2><p>'+esc(String(e.message||e))+'</p></div>';
+      }
+    }
+  }
+  if(type==="game"){
+    var gf=$("gameFrame");
+    if(gf){
+      gf.srcdoc='<div style="font-family:system-ui,sans-serif;padding:24px;background:#111;color:#fff">ゲームを読み込み中…</div>';
+      try{
+        var gr=await fetch(url,{credentials:"same-origin",cache:"no-store"});
+        var ct=(gr.headers.get("content-type")||"").toLowerCase();
+        if(!gr.ok)throw new Error("ゲームを読み込めませんでした ("+gr.status+")");
+        var html=await gr.text();
+        if(!html.trim())throw new Error("ゲームHTMLが空です");
+        if(!/<base\\s/i.test(html)){
+          if(/<head[\\s>]/i.test(html)){
+            html=html.replace(/<head([^>]*)>/i,'<head$1><base href="'+location.origin+'/">');
+          }else{
+            html='<!doctype html><html><head><meta charset="utf-8"><base href="'+location.origin+'/"></head><body>'+html+'</body></html>';
+          }
+        }
+        gf.srcdoc=html;
+        if(!ct.includes("text/html"))console.warn("Game response content-type:",ct);
       }catch(e){
         gf.srcdoc='<div style="font-family:system-ui,sans-serif;padding:24px;background:#111;color:#fff"><h2>ゲームを表示できません</h2><p>'+esc(String(e.message||e))+'</p></div>';
       }
