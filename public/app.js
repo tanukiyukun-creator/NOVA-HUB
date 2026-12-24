@@ -136,9 +136,21 @@ async function openWork(id,type){
   if(type==="game"){
     var gf=$("gameFrame");
     if(gf){
-      // 専用の同一オリジンゲームページをiframeで表示する。
-      // API/CloudinaryのファイルURLをブラウザに直接渡さないのでダウンロードが発生しない。
-      gf.src="/game/"+encodeURIComponent(id)+"?v="+Date.now();
+      // HTMLゲームをURLへ遷移させず、fetch→srcdocでiframe内に直接描画する。
+      // これならContent-Disposition等の影響でHTMLがダウンロードされる経路を完全に避けられる。
+      gf.srcdoc="<div style=\"font-family:sans-serif;color:#fff;background:#111;min-height:100vh;padding:24px\">ゲームを読み込んでいます…</div>";
+      fetch("/game/"+encodeURIComponent(id)+"?v="+Date.now(),{credentials:"same-origin",cache:"no-store"})
+        .then(function(response){
+          if(!response.ok) throw new Error("ゲームHTMLを取得できませんでした");
+          return response.text();
+        })
+        .then(function(html){
+          if(gf && !gf.isConnected) return;
+          if(gf) gf.srcdoc=html;
+        })
+        .catch(function(error){
+          if(gf) gf.srcdoc="<div style=\"font-family:sans-serif;color:#fff;background:#111;min-height:100vh;padding:24px\"><h2>ゲームを読み込めません</h2><p>"+esc(error.message)+"</p></div>";
+        });
     }
   }
   try{await api("/api/posts/"+encodeURIComponent(id)+"/view");p.viewsCount=Number(p.viewsCount||0)+1;}catch(e){}
