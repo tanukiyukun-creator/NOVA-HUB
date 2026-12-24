@@ -138,7 +138,7 @@ async function openWork(id,type){
     if(gf){
       // 専用の同一オリジンゲームページをiframeで表示する。
       // API/CloudinaryのファイルURLをブラウザに直接渡さないのでダウンロードが発生しない。
-      gf.src="/game/"+encodeURIComponent(id);
+      gf.src="/game/"+encodeURIComponent(id)+"?v="+Date.now();
     }
   }
   try{await api("/api/posts/"+encodeURIComponent(id)+"/view");p.viewsCount=Number(p.viewsCount||0)+1;}catch(e){}
