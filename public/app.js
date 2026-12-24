@@ -61,7 +61,7 @@ function render(){
   });
   $("posts").innerHTML=filtered.length?filtered.map(function(p){
     var preview=p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+p.fileUrl+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>";
-    var open=p.fileUrl?'<a href="'+p.fileUrl+'" target="_blank" rel="noopener"><button type="button">作品を開く</button></a>':"";
+    var open=p.fileUrl?'<a href="/view/'+encodeURIComponent(p.id)+'" target="_blank" rel="noopener"><button type="button">作品を開く</button></a>':"";
     return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">@'+esc(p.author)+'</div>'+open+"</article>";
   }).join(""):"<div class='card'>まだ作品がありません。</div>";
 }
