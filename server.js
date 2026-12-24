@@ -147,7 +147,7 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
   const ps=await getPosts();
   const p=ps.find(x=>x.id===req.params.id);
   if(!p||!p.fileUrl)return res.status(404).send("作品ファイルがありません");
-  const filePath=path.join(__dirname,p.fileUrl.replace(/^\\/uploads\\//,""));
+  const filePath=path.join(__dirname,p.fileUrl.replace(/^\/uploads\//,""));
   if(!fs.existsSync(filePath))return res.status(404).send("作品ファイルが見つかりません");
   const ext=path.extname(filePath).toLowerCase();
   const mimeByExt={
