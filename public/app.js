@@ -163,7 +163,6 @@ async function del(id){
 
 document.addEventListener("DOMContentLoaded",function(){
   $("brand").addEventListener("click",function(){show("home");});
-  $("navHome").addEventListener("click",function(){show("home");});
   $("navCreate").addEventListener("click",function(){show("create");});
   $("adminNav").addEventListener("click",function(){show("admin");});
   $("auth").addEventListener("click",async function(){
@@ -172,9 +171,6 @@ document.addEventListener("DOMContentLoaded",function(){
   });
   $("heroCreate").addEventListener("click",function(){show("create");});
   $("heroSearch").addEventListener("click",function(){$("q").focus();});
-  $("sideTrending").addEventListener("click",function(){feedSort="popular";document.querySelectorAll(".feedTab").forEach(function(x){x.classList.toggle("active",x.dataset.sort==="popular")});render();});
-  $("sideNew").addEventListener("click",function(){feedSort="new";document.querySelectorAll(".feedTab").forEach(function(x){x.classList.toggle("active",x.dataset.sort==="new")});render();});
-  $("sideSaved").addEventListener("click",async function(){try{var d=await api("/api/saved");posts=d.posts||[];render();}catch(e){console.error(e);}});
   document.querySelectorAll("[data-cat]").forEach(function(b){b.addEventListener("click",function(){$("f").value=b.dataset.cat;render();});});
   document.querySelectorAll(".feedTab").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedTab").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
   $("navProfile").addEventListener("click",function(){show("profile");});
