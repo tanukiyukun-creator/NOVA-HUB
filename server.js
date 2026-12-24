@@ -293,6 +293,50 @@ app.get("/game/:id",async(req,res)=>{
   }
 });
 
+app.get("/api/posts/:id/thumbnail",login,async(req,res)=>{
+  try{
+    const p=(await getPosts()).find(x=>x.id===req.params.id);
+    if(!p||!p.thumbnailUrl)return res.status(404).send("サムネイルがありません");
+    if(!/^https?:\\/\\//i.test(p.thumbnailUrl))return res.redirect(p.thumbnailUrl);
+    const remote=await fetch(p.thumbnailUrl,{redirect:"follow"});
+    if(!remote.ok)return res.status(502).send("サムネイルを取得できません");
+    const contentType=remote.headers.get("content-type")||"image/jpeg";
+    const buffer=Buffer.from(await remote.arrayBuffer());
+    res.status(200);
+    res.setHeader("Content-Type",contentType.split(";")[0]);
+    res.setHeader("Content-Disposition","inline");
+    res.setHeader("Cache-Control","public, max-age=3600");
+    return res.send(buffer);
+  }catch(e){
+    console.error("thumbnail proxy error:",e);
+    return res.status(502).send("サムネイルの読み込みに失敗しました");
+  }
+});
+
+app.get("/api/profile/:username/avatar",login,async(req,res)=>{
+  try{
+    const u=(await getUsers()).find(x=>x.username.toLowerCase()===String(req.params.username).toLowerCase());
+    if(!u)return res.status(404).send("ユーザーが見つかりません");
+    if(!useDB)return res.status(404).send("アイコンがありません");
+    const r=await pool.query("SELECT avatar_url AS \"avatarUrl\" FROM profiles WHERE user_id=$1",[u.id]);
+    const avatarUrl=r.rows[0]?.avatarUrl;
+    if(!avatarUrl)return res.status(404).send("アイコンがありません");
+    if(!/^https?:\\/\\//i.test(avatarUrl))return res.redirect(avatarUrl);
+    const remote=await fetch(avatarUrl,{redirect:"follow"});
+    if(!remote.ok)return res.status(502).send("アイコンを取得できません");
+    const contentType=remote.headers.get("content-type")||"image/jpeg";
+    const buffer=Buffer.from(await remote.arrayBuffer());
+    res.status(200);
+    res.setHeader("Content-Type",contentType.split(";")[0]);
+    res.setHeader("Content-Disposition","inline");
+    res.setHeader("Cache-Control","public, max-age=3600");
+    return res.send(buffer);
+  }catch(e){
+    console.error("avatar proxy error:",e);
+    return res.status(502).send("アイコンの読み込みに失敗しました");
+  }
+});
+
 app.get("/api/posts/:id/file",login,async(req,res)=>{
   const ps=await getPosts();
   const p=ps.find(x=>x.id===req.params.id);
