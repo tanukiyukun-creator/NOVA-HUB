@@ -79,8 +79,13 @@ function openWork(id,type){
   title.textContent=p.title;
   var url="/api/posts/"+encodeURIComponent(id)+"/file";
   if(type==="image") body.innerHTML='<img class="viewerImage" src="'+url+'" alt="">';
-  else if(type==="video") body.innerHTML='<video class="viewerVideo" src="'+url+'" controls autoplay playsinline></video>';
+  else if(type==="video") body.innerHTML='<video class="viewerVideo" controls playsinline preload="metadata"><source src="'+url+'"><p>この動画をブラウザで再生できません。MP4（H.264/AAC）で再アップロードしてください。</p></video>';
   else body.innerHTML='<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
+  if(type==="video"){
+    body.querySelector("video").addEventListener("error",function(){
+      body.innerHTML='<div class="viewerError">動画を再生できません。<br><small>MP4（H.264/AAC）で再アップロードしてください。</small></div>';
+    });
+  }
   modal.classList.remove("hidden");
   document.body.classList.add("viewerOpen");
 }
