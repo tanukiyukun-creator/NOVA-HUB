@@ -10,10 +10,11 @@ const {v2:cloudinary}=require("cloudinary");
 const streamifier=require("streamifier");
 
 function cloudinaryVideoPlaybackUrl(url){
-  const s=String(url||"");\n  if(!(s.startsWith("https://res.cloudinary.com/")||s.startsWith("http://res.cloudinary.com/")))return url;
-  if(!/\\/video\\/upload\\//i.test(String(url)))return url;
-  if(/\\/video\\/upload\\/[^/]*f_mp4[^/]*vc_h264/i.test(String(url)))return url;
-  return String(url).replace(/\\/video\\/upload\\//i,"/video/upload/f_mp4,vc_h264/");
+  const s=String(url||"");
+  if(!(s.startsWith("https://res.cloudinary.com/")||s.startsWith("http://res.cloudinary.com/")))return url;
+  if(!s.includes("/video/upload/"))return url;
+  if(s.includes("/video/upload/f_mp4,vc_h264/"))return url;
+  return s.replace("/video/upload/","/video/upload/f_mp4,vc_h264/");
 }
 
 const app=express();
