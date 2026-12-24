@@ -50,7 +50,38 @@ async function initDB(){
       author TEXT NOT NULL,
       author_id TEXT NOT NULL,
       file_url TEXT,
+      thumbnail_url TEXT,
+      comments_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      views_count INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS thumbnail_url TEXT;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS views_count INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE IF NOT EXISTS post_reactions(
+      post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reaction TEXT NOT NULL CHECK(reaction IN ('like','dislike')),
+      PRIMARY KEY(post_id,user_id)
+    );
+    CREATE TABLE IF NOT EXISTS saved_posts(
+      post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY(post_id,user_id)
+    );
+    CREATE TABLE IF NOT EXISTS comments(
+      id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      username TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS profiles(
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      avatar_url TEXT,
+      bio TEXT NOT NULL DEFAULT ''
     );
   `);
   const r=await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role='superadmin'");
@@ -74,7 +105,7 @@ async function getUsers(){
 async function getPosts(){
   if(useDB){
     const r=await pool.query("SELECT id,title,description,type,author,author_id AS \"authorId\",file_url AS \"fileUrl\",created_at AS \"createdAt\" FROM posts ORDER BY created_at DESC");
-    return r.rows.map(x=>({...x,createdAt:new Date(x.createdAt).toISOString()}));
+    return r.rows.map(x=>({...x,createdAt:new Date(x.createdAt).toISOString(),commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0)}));
   }
   return [...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
@@ -147,7 +178,73 @@ app.post("/api/login",async(req,res)=>{
 
 app.post("/api/logout",(req,res)=>req.session.destroy(()=>res.json({ok:true})));
 
-app.get("/api/posts",login,async(req,res)=>res.json({posts:await getPosts()}));
+app.get("/api/posts",login,async(req,res)=>{
+  const ps=await getPosts();
+  if(useDB){
+    const ids=ps.map(p=>p.id);
+    if(ids.length){
+      const r=await pool.query("SELECT post_id,reaction,COUNT(*)::int AS n FROM post_reactions WHERE post_id=ANY($1) GROUP BY post_id,reaction",[ids]);
+      const m={}; r.rows.forEach(x=>{m[x.post_id]??={like:0,dislike:0};m[x.post_id][x.reaction]=x.n});
+      const sv=await pool.query("SELECT post_id FROM saved_posts WHERE user_id=$1 AND post_id=ANY($2)",[req.session.uid,ids]);
+      const mr=await pool.query("SELECT post_id,reaction FROM post_reactions WHERE user_id=$1 AND post_id=ANY($2)",[req.session.uid,ids]);
+      const mine={};mr.rows.forEach(x=>mine[x.post_id]=x.reaction);
+      const saved=new Set(sv.rows.map(x=>x.post_id));
+      ps.forEach(p=>{p.likes=m[p.id]?.like||0;p.dislikes=m[p.id]?.dislike||0;p.myReaction=mine[p.id]||null;p.saved=saved.has(p.id);});
+    }
+  } else ps.forEach(p=>{p.likes=0;p.dislikes=0;p.myReaction=null;p.saved=false;});
+  res.json({posts:ps});
+});
+app.get("/api/posts/:id/comments",login,async(req,res)=>{
+  if(!useDB)return res.json({comments:[]});
+  const p=(await getPosts()).find(x=>x.id===req.params.id);
+  if(!p)return res.status(404).json({error:"作品が見つかりません"});
+  if(p.commentsEnabled===false)return res.status(403).json({error:"コメントは無効です"});
+  const r=await pool.query("SELECT id,username,body,created_at AS \"createdAt\" FROM comments WHERE post_id=$1 ORDER BY created_at ASC",[req.params.id]);
+  res.json({comments:r.rows.map(x=>({...x,createdAt:new Date(x.createdAt).toISOString()}))});
+});
+app.post("/api/posts/:id/comments",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"コメント機能はデータベース接続時に利用できます"});
+  const p=(await getPosts()).find(x=>x.id===req.params.id);
+  if(!p)return res.status(404).json({error:"作品が見つかりません"});
+  if(p.commentsEnabled===false)return res.status(403).json({error:"コメントは無効です"});
+  const body=String(req.body.body||"").trim().slice(0,1000);
+  if(!body)return res.status(400).json({error:"コメントを入力してください"});
+  const u=(await getUsers()).find(x=>x.id===req.session.uid);
+  const r=await pool.query("INSERT INTO comments(id,post_id,user_id,username,body) VALUES($1,$2,$3,$4,$5) RETURNING id,username,body,created_at AS \"createdAt\"",[id(),p.id,u.id,u.username,body]);
+  res.json({comment:{...r.rows[0],createdAt:new Date(r.rows[0].createdAt).toISOString()}});
+});
+app.post("/api/posts/:id/reaction",login,async(req,res)=>{
+  if(!useDB)return res.json({ok:true});
+  const reaction=String(req.body.reaction||"");
+  if(!["like","dislike","none"].includes(reaction))return res.status(400).json({error:"不正なリアクションです"});
+  if(reaction==="none")await pool.query("DELETE FROM post_reactions WHERE post_id=$1 AND user_id=$2",[req.params.id,req.session.uid]);
+  else await pool.query("INSERT INTO post_reactions(post_id,user_id,reaction) VALUES($1,$2,$3) ON CONFLICT(post_id,user_id) DO UPDATE SET reaction=EXCLUDED.reaction",[req.params.id,req.session.uid,reaction]);
+  res.json({ok:true});
+});
+app.post("/api/posts/:id/save",login,async(req,res)=>{
+  if(!useDB)return res.json({saved:false});
+  const row=await pool.query("SELECT 1 FROM saved_posts WHERE post_id=$1 AND user_id=$2",[req.params.id,req.session.uid]);
+  if(row.rowCount)await pool.query("DELETE FROM saved_posts WHERE post_id=$1 AND user_id=$2",[req.params.id,req.session.uid]);
+  else await pool.query("INSERT INTO saved_posts(post_id,user_id) VALUES($1,$2)",[req.params.id,req.session.uid]);
+  res.json({saved:!row.rowCount});
+});
+app.get("/api/saved",login,async(req,res)=>{
+  if(!useDB)return res.json({posts:[]});
+  const r=await pool.query("SELECT p.id,p.title,p.description,p.type,p.author,p.author_id AS \"authorId\",p.file_url AS \"fileUrl\",p.thumbnail_url AS \"thumbnailUrl\",p.comments_enabled AS \"commentsEnabled\",p.views_count AS \"viewsCount\",p.created_at AS \"createdAt\" FROM posts p JOIN saved_posts s ON s.post_id=p.id WHERE s.user_id=$1 ORDER BY s.created_at DESC",[req.session.uid]);
+  res.json({posts:r.rows});
+});
+app.post("/api/posts/:id/view",login,async(req,res)=>{
+  if(useDB)await pool.query("UPDATE posts SET views_count=views_count+1 WHERE id=$1",[req.params.id]);
+  res.json({ok:true});
+});
+app.get("/api/profile/:username",login,async(req,res)=>{
+  const u=(await getUsers()).find(x=>x.username.toLowerCase()===String(req.params.username).toLowerCase());
+  if(!u)return res.status(404).json({error:"ユーザーが見つかりません"});
+  if(!useDB)return res.json({profile:{username:u.username,avatarUrl:null,bio:""}});
+  const r=await pool.query("SELECT avatar_url AS \"avatarUrl\",bio FROM profiles WHERE user_id=$1",[u.id]);
+  res.json({profile:{username:u.username,avatarUrl:r.rows[0]?.avatarUrl||null,bio:r.rows[0]?.bio||""}});
+});
+
 app.get("/api/posts/:id/file",login,async(req,res)=>{
   const ps=await getPosts();
   const p=ps.find(x=>x.id===req.params.id);
@@ -197,34 +294,49 @@ app.get("/view/:id",login,async(req,res)=>{
   res.type("html").send('<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - NOVA HUB</title><style>body{margin:0;background:#070a12;color:#eef2ff;font-family:system-ui,sans-serif;min-height:100vh}header{height:64px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #20283a;box-sizing:border-box}main{height:calc(100vh - 64px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.media,.frame{width:100%;height:100%;max-width:1400px;max-height:100%;border:1px solid #20283a;border-radius:14px;background:#0b101b}.image{object-fit:contain}.game{border:0}h1{font-size:18px;margin:0}</style></head><body><header><h1>'+title+'</h1></header><main>'+body+'</main></body></html>');
 });
 
-app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).single("file"),async(req,res)=>{
+app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:1},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
+  const reqFile=useCloudinary?req.files?.file?.[0]:req.files?.file?.[0];
+  const thumbFile=useCloudinary?req.files?.thumbnail?.[0]:req.files?.thumbnail?.[0];
   const type=String(req.body.type||"");
   const title=String(req.body.title||"").trim();
   if(title.length<1||title.length>120||!["manga","game","video","image"].includes(type)){
-    if(req.file)fs.unlinkSync(req.file.path);
+    if(reqFile&&!useCloudinary&&reqFile.path)fs.unlinkSync(reqFile.path);
     return res.status(400).json({error:"タイトルと正しい種類が必要です"});
   }
   let fileUrl=null;
   let publicId=null;
-  if(req.file){
+  if(reqFile){
     if(useCloudinary){
-      const resourceType=type==="video"?"video":"auto";
+      const resourceType=type==="video"?"video":(type==="image"?"image":"raw");
       const uploadResult=await new Promise((resolve,reject)=>{
         const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
-        streamifier.createReadStream(req.file.buffer).pipe(st);
+        streamifier.createReadStream(reqFile.buffer).pipe(st);
       });
       fileUrl=uploadResult.secure_url;
       publicId=uploadResult.public_id;
     }else{
-      fileUrl="/uploads/"+req.file.filename;
+      fileUrl="/uploads/"+reqFile.filename;
     }
   }
-  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,publicId,createdAt:new Date().toISOString()};
+  let thumbnailUrl=null;
+  if(thumbFile){
+    if(useCloudinary){
+      const tr=await new Promise((resolve,reject)=>{
+        const st=cloudinary.uploader.upload_stream({folder:"nova-hub/thumbnails",resource_type:"image"},(err,result)=>err?reject(err):resolve(result));
+        streamifier.createReadStream(thumbFile.buffer).pipe(st);
+      });
+      thumbnailUrl=tr.secure_url;
+    }else{
+      thumbnailUrl="/uploads/"+thumbFile.filename;
+    }
+  }
+  const commentsEnabled=String(req.body.commentsEnabled||"true")!=="false";
+  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,thumbnailUrl,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString()};
   if(useDB)await pool.query(
-    "INSERT INTO posts(id,title,description,type,author,author_id,file_url,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
-    [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,p.createdAt]
+    "INSERT INTO posts(id,title,description,type,author,author_id,file_url,thumbnail_url,comments_enabled,views_count,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+    [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,p.thumbnailUrl,p.commentsEnabled,p.viewsCount,p.createdAt]
   );
   else{posts.push(p);save("posts.json",posts)}
   res.json({post:p});
