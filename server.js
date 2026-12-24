@@ -75,7 +75,14 @@ async function getPosts(){
   return [...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
 const safe=u=>({id:u.id,username:u.username,role:u.role});
-const upload=multer({dest:uploads,limits:{fileSize:200*1024*1024}});
+const storage=multer.diskStorage({
+  destination:(req,file,cb)=>cb(null,uploads),
+  filename:(req,file,cb)=>{
+    const ext=path.extname(file.originalname||"").slice(0,12).replace(/[^a-zA-Z0-9._-]/g,"");
+    cb(null,id()+ext);
+  }
+});
+const upload=multer({storage,limits:{fileSize:200*1024*1024}});
 app.use(express.json({limit:"1mb"}));
 app.use(express.urlencoded({extended:true}));
 app.use(session({
@@ -136,6 +143,49 @@ app.post("/api/login",async(req,res)=>{
 app.post("/api/logout",(req,res)=>req.session.destroy(()=>res.json({ok:true})));
 
 app.get("/api/posts",login,async(req,res)=>res.json({posts:await getPosts()}));
+app.get("/api/posts/:id/file",login,async(req,res)=>{
+  const ps=await getPosts();
+  const p=ps.find(x=>x.id===req.params.id);
+  if(!p||!p.fileUrl)return res.status(404).send("作品ファイルがありません");
+  const filePath=path.join(__dirname,p.fileUrl.replace(/^\\/uploads\\//,""));
+  if(!fs.existsSync(filePath))return res.status(404).send("作品ファイルが見つかりません");
+  const ext=path.extname(filePath).toLowerCase();
+  const mimeByExt={
+    ".html":"text/html; charset=utf-8",".htm":"text/html; charset=utf-8",
+    ".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",
+    ".json":"application/json; charset=utf-8",
+    ".pdf":"application/pdf",
+    ".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".gif":"image/gif",".webp":"image/webp",".svg":"image/svg+xml",
+    ".mp4":"video/mp4",".webm":"video/webm",".mov":"video/quicktime",
+    ".mp3":"audio/mpeg",".wav":"audio/wav",".ogg":"audio/ogg",
+    ".zip":"application/zip"
+  };
+  let type=mimeByExt[ext];
+  if(!type){
+    if(p.type==="image")type="image/*";
+    else if(p.type==="video")type="video/mp4";
+    else if(p.type==="game")type="text/html; charset=utf-8";
+    else if(p.type==="manga")type="application/pdf";
+    else type="application/octet-stream";
+  }
+  res.setHeader("Content-Type",type);
+  res.setHeader("Content-Disposition","inline");
+  res.sendFile(filePath);
+});
+
+app.get("/view/:id",login,async(req,res)=>{
+  const ps=await getPosts();
+  const p=ps.find(x=>x.id===req.params.id);
+  if(!p||!p.fileUrl)return res.status(404).send("作品が見つかりません");
+  const title=String(p.title).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+  const file="/api/posts/"+encodeURIComponent(p.id)+"/file";
+  let body="";
+  if(p.type==="image") body='<img class="media image" src="'+file+'" alt="">';
+  else if(p.type==="video") body='<video class="media" src="'+file+'" controls autoplay></video>';
+  else if(p.type==="game") body='<iframe class="frame game" src="'+file+'" sandbox="allow-scripts allow-forms allow-pointer-lock allow-popups"></iframe>';
+  else body='<iframe class="frame" src="'+file+'"></iframe>';
+  res.type("html").send('<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - NOVA HUB</title><style>body{margin:0;background:#070a12;color:#eef2ff;font-family:system-ui,sans-serif;min-height:100vh}header{height:64px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #20283a;box-sizing:border-box}main{height:calc(100vh - 64px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.media,.frame{width:100%;height:100%;max-width:1400px;max-height:100%;border:1px solid #20283a;border-radius:14px;background:#0b101b}.image{object-fit:contain}.game{border:0}h1{font-size:18px;margin:0}</style></head><body><header><h1>'+title+'</h1></header><main>'+body+'</main></body></html>');
+});
 
 app.post("/api/posts",login,upload.single("file"),async(req,res)=>{
   const us=await getUsers();
