@@ -9,6 +9,13 @@ const path=require("path");
 const {v2:cloudinary}=require("cloudinary");
 const streamifier=require("streamifier");
 
+function cloudinaryVideoPlaybackUrl(url){
+  if(!/^https?:\\/\\/res\\.cloudinary\\.com\\//i.test(String(url||"")))return url;
+  if(!/\\/video\\/upload\\//i.test(String(url)))return url;
+  if(/\\/video\\/upload\\/[^/]*f_mp4[^/]*vc_h264/i.test(String(url)))return url;
+  return String(url).replace(/\\/video\\/upload\\//i,"/video/upload/f_mp4,vc_h264/");
+}
+
 const app=express();
 app.set("trust proxy",1);
 const PORT=process.env.PORT||10000;
@@ -403,7 +410,10 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
       // ファイル全体を一度Buffer化せずストリーミングすることで、ダウンロード扱いを避けて再生する。
       const headers={};
       if(req.headers.range)headers.Range=req.headers.range;
-      const remote=await fetch(p.fileUrl,{redirect:"follow",headers});
+      // Cloudinaryの元動画がHEVC/H.265やMOVでも、iPad/Safariで確実に再生できる
+      // H.264 + MP4の派生動画を配信する。既存投稿にもそのまま効く。
+      const sourceUrl=p.type==="video"?cloudinaryVideoPlaybackUrl(p.fileUrl):p.fileUrl;
+      const remote=await fetch(sourceUrl,{redirect:"follow",headers});
       if(!remote.ok&&remote.status!==206)return res.status(502).send("作品ファイルを取得できませんでした");
 
       let contentType;
