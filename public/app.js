@@ -164,8 +164,8 @@ async function del(id){
 document.addEventListener("DOMContentLoaded",function(){
   $("brand").addEventListener("click",function(){show("home");});
   $("navCreate").addEventListener("click",function(){show("create");});
-  $("adminNav").addEventListener("click",function(){show("admin");});
-  $("auth").addEventListener("click",async function(){
+  if($("adminNav"))$("adminNav").addEventListener("click",function(){show("admin");});
+  if($("auth"))$("auth").addEventListener("click",async function(){
     if(me){await api("/api/logout",{method:"POST"});me=null;update();show("auth");}
     else show("auth");
   });
