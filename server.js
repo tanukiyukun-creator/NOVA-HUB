@@ -162,10 +162,10 @@ app.get("/api/admin/users",admin,async(req,res)=>res.json({users:(await getUsers
 app.delete("/api/admin/posts/:id",admin,async(req,res)=>{
   if(useDB){
     const r=await pool.query("DELETE FROM posts WHERE id=$1 RETURNING file_url",[req.params.id]);
-    if(r.rows[0]?.file_url){const f=path.join(__dirname,r.rows[0].file_url.replace(/^\\/uploads\\/,""));if(fs.existsSync(f))fs.unlinkSync(f)}
+    if(r.rows[0]?.file_url){const f=path.join(__dirname,r.rows[0].file_url.replace(/^\/uploads\//,""));if(fs.existsSync(f))fs.unlinkSync(f)}
   }else{
     const old=posts.find(p=>p.id===req.params.id);
-    if(old?.fileUrl){const f=path.join(__dirname,old.fileUrl.replace(/^\\/uploads\\/,""));if(fs.existsSync(f))fs.unlinkSync(f)}
+    if(old?.fileUrl){const f=path.join(__dirname,old.fileUrl.replace(/^\/uploads\//,""));if(fs.existsSync(f))fs.unlinkSync(f)}
     posts=posts.filter(p=>p.id!==req.params.id);save("posts.json",posts);
   }
   res.json({ok:true});
