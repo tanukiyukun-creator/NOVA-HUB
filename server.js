@@ -161,15 +161,19 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
     ".zip":"application/zip"
   };
   let type=mimeByExt[ext];
-  if(!type){
-    if(p.type==="image")type="image/*";
-    else if(p.type==="video")type="video/mp4";
-    else if(p.type==="game")type="text/html; charset=utf-8";
-    else if(p.type==="manga")type="application/pdf";
-    else type="application/octet-stream";
+  if(p.type==="game"){
+    type="text/html; charset=utf-8";
+  }else if(p.type==="image" && !type){
+    type="image/*";
+  }else if(p.type==="video" && !type){
+    type="video/mp4";
+  }else if(p.type==="manga" && !type){
+    type="application/pdf";
   }
+  if(!type)type="application/octet-stream";
   res.setHeader("Content-Type",type);
   res.setHeader("Content-Disposition","inline");
+  res.setHeader("X-Content-Type-Options","nosniff");
   res.sendFile(filePath);
 });
 
