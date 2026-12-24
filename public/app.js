@@ -112,7 +112,7 @@ async function post(){
   fd.append("title",title);fd.append("type",type);fd.append("description",$("desc").value);fd.append("file",file);
   fd.append("commentsEnabled",$("commentsEnabled").checked?"true":"false");
   var thumb=$("thumbnail").files[0];
-  if(thumb)fd.append("thumbnail",thumb);
+  if(thumb&&!(type==="video"&&$("thumbCanvas").dataset.ready==="1"))fd.append("thumbnail",thumb);
   if(type==="video"&&$("thumbCanvas").dataset.ready==="1"){
     await new Promise(function(resolve){$("thumbCanvas").toBlob(function(blob){if(blob){fd.append("thumbnail",blob,"video-thumbnail.jpg");}resolve();},"image/jpeg",.9);});
   }
