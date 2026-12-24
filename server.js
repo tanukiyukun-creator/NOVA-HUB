@@ -407,7 +407,11 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
       if(!remote.ok&&remote.status!==206)return res.status(502).send("作品ファイルを取得できませんでした");
 
       let contentType;
-      if(p.type==="video") contentType=remote.headers.get("content-type")?.split(";")[0]||"video/mp4";
+      if(p.type==="video"){
+        const remoteType=(remote.headers.get("content-type")||"").split(";")[0].toLowerCase();
+        const ext=(p.fileUrl.match(/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i)||[])[1]?.toLowerCase();
+        contentType=(remoteType&&remoteType.startsWith("video/")?remoteType:(ext==="webm"?"video/webm":ext==="mov"?"video/quicktime":"video/mp4"));
+      }
       else if(p.type==="image") contentType=remote.headers.get("content-type")?.split(";")[0]||"image/jpeg";
       else if(p.type==="manga") contentType=remote.headers.get("content-type")?.split(";")[0]||"application/pdf";
       else contentType=remote.headers.get("content-type")?.split(";")[0]||"application/octet-stream";
@@ -416,7 +420,8 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
       res.setHeader("Content-Type",contentType);
       res.setHeader("Content-Disposition","inline");
       res.setHeader("X-Content-Type-Options","nosniff");
-      res.setHeader("Cache-Control","no-store");
+      res.setHeader("Content-Transfer-Encoding","binary");
+      res.setHeader("Cache-Control","no-store, no-transform");
       res.setHeader("Accept-Ranges","bytes");
       for(const h of ["content-length","content-range","etag","last-modified"]){
         const v=remote.headers.get(h);
