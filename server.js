@@ -1,0 +1,25 @@
+const express=require("express"),session=require("express-session"),bcrypt=require("bcryptjs"),multer=require("multer"),fs=require("fs"),path=require("path");
+const app=express(),PORT=process.env.PORT||10000;
+const data=path.join(__dirname,"data"),uploads=path.join(__dirname,"uploads");
+fs.mkdirSync(data,{recursive:true});fs.mkdirSync(uploads,{recursive:true});
+const jf=n=>path.join(data,n),read=(n,d)=>{try{return JSON.parse(fs.readFileSync(jf(n),"utf8"))}catch{return d}};
+let users=read("users.json",[]),posts=read("posts.json",[]);
+const save=(n,v)=>fs.writeFileSync(jf(n),JSON.stringify(v,null,2));
+const id=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+if(!users.some(u=>u.role==="superadmin")){users.push({id:id(),username:"admin",passwordHash:bcrypt.hashSync(process.env.SUPERADMIN_PASSWORD||"change-this-password",10),role:"superadmin"});save("users.json",users)}
+app.use(express.json());app.use(express.urlencoded({extended:true}));app.use(session({secret:process.env.SESSION_SECRET||"change-this-session-secret",resave:false,saveUninitialized:false}));
+app.use("/uploads",express.static(uploads));app.use(express.static(path.join(__dirname,"public")));
+const upload=multer({dest:uploads,limits:{fileSize:200*1024*1024}});
+const safe=u=>({id:u.id,username:u.username,role:u.role});
+const login=(req,res,next)=>{if(!req.session.uid)return res.status(401).json({error:"ログインが必要です"});next()};
+const admin=(req,res,next)=>{const u=users.find(x=>x.id===req.session.uid);if(!u||u.role!=="superadmin")return res.status(403).json({error:"スーパーAdmin権限が必要です"});next()};
+app.get("/api/me",(req,res)=>{const u=users.find(x=>x.id===req.session.uid);res.json({user:u?safe(u):null})});
+app.post("/api/register",(req,res)=>{const username=String(req.body.username||"").trim(),password=String(req.body.password||"");if(username.length<2||password.length<6)return res.status(400).json({error:"ユーザー名2文字以上、パスワード6文字以上"});if(users.some(u=>u.username.toLowerCase()===username.toLowerCase()))return res.status(409).json({error:"そのユーザー名は使用されています"});const u={id:id(),username,passwordHash:bcrypt.hashSync(password,10),role:"user"};users.push(u);save("users.json",users);req.session.uid=u.id;res.json({user:safe(u)})});
+app.post("/api/login",(req,res)=>{const u=users.find(x=>x.username.toLowerCase()===String(req.body.username||"").trim().toLowerCase());if(!u||!bcrypt.compareSync(String(req.body.password||""),u.passwordHash))return res.status(401).json({error:"ログイン情報が違います"});req.session.uid=u.id;res.json({user:safe(u)})});
+app.post("/api/logout",(req,res)=>req.session.destroy(()=>res.json({ok:true})));
+app.get("/api/posts",(req,res)=>res.json({posts:[...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt))}));
+app.post("/api/posts",login,upload.single("file"),(req,res)=>{const u=users.find(x=>x.id===req.session.uid),type=String(req.body.type||"");if(!req.body.title||!["manga","game","video","image"].includes(type))return res.status(400).json({error:"タイトルと種類が必要です"});const p={id:id(),title:String(req.body.title),description:String(req.body.description||""),type,author:u.username,authorId:u.id,fileUrl:req.file?"/uploads/"+req.file.filename:null,createdAt:new Date().toISOString()};posts.push(p);save("posts.json",posts);res.json({post:p})});
+app.get("/api/admin/stats",admin,(req,res)=>res.json({users:users.length,posts:posts.length,manga:posts.filter(p=>p.type==="manga").length,games:posts.filter(p=>p.type==="game").length,videos:posts.filter(p=>p.type==="video").length,images:posts.filter(p=>p.type==="image").length}));
+app.get("/api/admin/users",admin,(req,res)=>res.json({users:users.map(safe)}));
+app.delete("/api/admin/posts/:id",admin,(req,res)=>{posts=posts.filter(p=>p.id!==req.params.id);save("posts.json",posts);res.json({ok:true})});
+app.listen(PORT,()=>console.log("NOVA HUB listening on "+PORT));
