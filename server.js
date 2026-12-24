@@ -261,12 +261,12 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
 
         // Cloudinaryのraw配信はダウンロード用ヘッダーになる場合があるため、
         // NOVA HUB側でHTMLとして再配信する。相対パスの画像・JS・CSSも動くようbaseを追加。
-        if(!/<html[\\s>]/i.test(body) && !/<body[\\s>]/i.test(body)){
+        if(!/<html[\s>]/i.test(body) && !/<body[\s>]/i.test(body)){
           return res.status(415).send("ゲームのHTMLファイルを読み込めませんでした");
         }
         const baseUrl=p.fileUrl.substring(0,p.fileUrl.lastIndexOf("/")+1);
-        if(!/<base[\\s>]/i.test(body)){
-          if(/<head[\\s>]/i.test(body)){
+        if(!/<base[\s>]/i.test(body)){
+          if(/<head[\s>]/i.test(body)){
             body=body.replace(/<head([^>]*)>/i,'<head$1><base href="'+baseUrl.replace(/"/g,"&quot;")+'">');
           }else{
             body='<head><base href="'+baseUrl.replace(/"/g,"&quot;")+'"></head>'+body;
