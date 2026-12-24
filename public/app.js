@@ -171,7 +171,8 @@ document.addEventListener("DOMContentLoaded",function(){
   });
   $("heroCreate").addEventListener("click",function(){show("create");});
   $("heroSearch").addEventListener("click",function(){$("q").focus();});
-  document.querySelectorAll("[data-cat]").forEach(function(b){b.addEventListener("click",function(){$("f").value=b.dataset.cat;render();});});
+  document.querySelectorAll("[data-cat]").forEach(function(b){b.addEventListener("click",function(){ $("f").value=b.dataset.cat; document.querySelectorAll("[data-cat]").forEach(function(x){x.classList.remove("active")}); b.classList.add("active"); render();});});
+  document.querySelectorAll(".feedSortChip").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedSortChip").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
   document.querySelectorAll(".feedTab").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedTab").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
   $("navProfile").addEventListener("click",function(){show("profile");});
   $("profileSubmit").addEventListener("click",saveProfile);
