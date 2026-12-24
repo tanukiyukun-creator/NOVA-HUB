@@ -23,13 +23,24 @@ function update(){
   if(p){
     p.title=me?"ログイン中":"ログインしていません";
     p.setAttribute("aria-label",p.title);
-    p.innerHTML="👤";
     p.classList.remove("loggedIn");
+    p.innerHTML=me&&me.avatarUrl
+      ? '<img class="headerAvatar" src="'+esc(me.avatarUrl)+'" alt="プレイヤーアイコン">'
+      : "👤";
   }
 }
 
 async function loadMe(){
-  try{var d=await api("/api/me");me=d.user;}catch(e){me=null;}
+  try{
+    var d=await api("/api/me");
+    me=d.user;
+    if(me){
+      try{
+        var p=await api("/api/profile/"+encodeURIComponent(me.username));
+        me.avatarUrl=p.profile.avatarUrl||null;
+      }catch(e){me.avatarUrl=null;}
+    }
+  }catch(e){me=null;}
   update();
 }
 
@@ -221,7 +232,11 @@ async function saveProfile(){
   msg.textContent="保存中…";
   try{
     var d=await api("/api/profile",{method:"POST",body:fd});
-    if(d.avatarUrl){$("avatarPreview").src=d.avatarUrl;$("avatarPreview").classList.add("hasImage");}
+    if(d.avatarUrl){
+      $("avatarPreview").src=d.avatarUrl;
+      $("avatarPreview").classList.add("hasImage");
+      if(me){me.avatarUrl=d.avatarUrl;update();}
+    }
     $("avatar").value="";
     $("avatarName").textContent="アイコン画像を選択";
     msg.textContent="保存しました！";
