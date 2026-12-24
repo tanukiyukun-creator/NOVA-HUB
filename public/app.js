@@ -25,7 +25,7 @@ function update(){
     p.setAttribute("aria-label",p.title);
     p.classList.remove("loggedIn");
     p.innerHTML=me&&me.avatarUrl
-      ? '<img class="headerAvatar" src="'+esc(me.avatarUrl)+'" alt="プレイヤーアイコン">'
+      ? '<img class="headerAvatar" src="/api/profile/'+encodeURIComponent(me.username)+'/avatar" alt="プレイヤーアイコン">'
       : "👤";
   }
 }
@@ -75,9 +75,19 @@ function render(){
   if(feedSort==="new") filtered.sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
   if(feedSort==="popular") filtered.sort(function(a,b){return Number(b.viewsCount||0)-Number(a.viewsCount||0);});
   $("posts").innerHTML=filtered.length?filtered.map(function(p){
-    var preview=p.thumbnailUrl?'<img class="postPreview" src="'+esc(p.thumbnailUrl)+'" alt="">':(p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+esc(p.fileUrl)+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>");
-    return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">'+(p.avatarUrl?'<img class="avatarMini" src="'+esc(p.avatarUrl)+'" alt="">':"👤")+' @'+esc(p.author)+'</div><div class="statsLine">👁 '+Number(p.viewsCount||0)+'　👍 '+Number(p.likes||0)+'　👎 '+Number(p.dislikes||0)+'</div><button type="button" class="openWork" data-open-id="'+esc(p.id)+'" data-open-type="'+esc(p.type)+'">作品を開く</button></article>';
+    var preview=thumbnailUrl(p)?'<img class="postPreview" src="'+esc(thumbnailUrl(p))+'" alt="">':(p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+esc(mediaUrl(p))+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>");
+    return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">'+(avatarUrl(p)?'<img class="avatarMini" src="'+esc(avatarUrl(p))+'" alt="">':"👤")+' @'+esc(p.author)+'</div><div class="statsLine">👁 '+Number(p.viewsCount||0)+'　👍 '+Number(p.likes||0)+'　👎 '+Number(p.dislikes||0)+'</div><button type="button" class="openWork" data-open-id="'+esc(p.id)+'" data-open-type="'+esc(p.type)+'">作品を開く</button></article>';
   }).join(""):"<div class='card'>まだ作品がありません。</div>";
+}
+
+function mediaUrl(p){
+  return "/api/posts/"+encodeURIComponent(p.id)+"/file";
+}
+function thumbnailUrl(p){
+  return p.thumbnailUrl ? "/api/posts/"+encodeURIComponent(p.id)+"/thumbnail" : (p.fileUrl&&p.type==="image" ? mediaUrl(p) : "");
+}
+function avatarUrl(p){
+  return p.avatarUrl ? "/api/profile/"+encodeURIComponent(p.author)+"/avatar" : "";
 }
 
 function esc(s){
@@ -101,9 +111,9 @@ async function openWork(id,type){
 
   var related=posts.filter(function(x){return String(x.id)!==String(id);}).slice(0,8);
   var relatedHtml=related.length?related.map(function(x){
-    var thumb=x.thumbnailUrl
-      ? '<img src="'+esc(x.thumbnailUrl)+'" alt="">'
-      : (x.fileUrl&&x.type==="image"?'<img src="'+esc(x.fileUrl)+'" alt="">':'<div class="relatedPlaceholder">'+({video:"🎬",game:"🎮",manga:"📖",image:"🖼️"}[x.type]||"📁")+'</div>');
+    var thumb=thumbnailUrl(x)
+      ? '<img src="'+esc(thumbnailUrl(x))+'" alt="">'
+      : (x.fileUrl&&x.type==="image"?'<img src="'+esc(mediaUrl(x))+'" alt="">':'<div class="relatedPlaceholder">'+({video:"🎬",game:"🎮",manga:"📖",image:"🖼️"}[x.type]||"📁")+'</div>');
     return '<button class="relatedCard" type="button" data-related-id="'+esc(x.id)+'" data-related-type="'+esc(x.type)+'">'+thumb+'<span><b>'+esc(x.title)+'</b><small>@'+esc(x.author)+'</small><small>👁 '+Number(x.viewsCount||0)+' 回視聴</small></span></button>';
   }).join(""):"<p class='muted'>他の作品はありません。</p>";
 
@@ -113,7 +123,7 @@ async function openWork(id,type){
         '<div class="viewerMedia">'+media+'</div>'+
         '<h1 class="viewerWorkTitle">'+esc(p.title)+'</h1>'+
         '<div class="viewerChannelRow">'+
-          (p.avatarUrl?'<img class="viewerAvatar" src="'+esc(p.avatarUrl)+'" alt="">':'<span class="viewerAvatar viewerAvatarFallback">👤</span>')+
+          (avatarUrl(p)?'<img class="viewerAvatar" src="'+esc(avatarUrl(p))+'" alt="">':'<span class="viewerAvatar viewerAvatarFallback">👤</span>')+
           '<div class="viewerChannelName"><b>@'+esc(p.author)+'</b><small>クリエイター</small></div>'+
           '<button class="viewerSubscribe" type="button">＋ フォロー</button>'+
         '</div>'+
@@ -302,7 +312,7 @@ async function loadProfile(){
     $("bio").value=d.profile.bio||"";
     var preview=$("avatarPreview");
     if(preview){
-      preview.src=d.profile.avatarUrl||"";
+      preview.src=d.profile.avatarUrl?"/api/profile/"+encodeURIComponent(me.username)+"/avatar":"";
       preview.classList.toggle("hasImage",!!d.profile.avatarUrl);
     }
   }catch(e){console.error(e);}
@@ -316,7 +326,7 @@ async function saveProfile(){
   try{
     var d=await api("/api/profile",{method:"POST",body:fd});
     if(d.avatarUrl){
-      $("avatarPreview").src=d.avatarUrl;
+      $("avatarPreview").src="/api/profile/"+encodeURIComponent(me.username)+"/avatar";
       $("avatarPreview").classList.add("hasImage");
       if(me){me.avatarUrl=d.avatarUrl;update();}
     }
