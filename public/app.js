@@ -1,6 +1,6 @@
 let me=null,register=false,posts=[];const $=id=>document.getElementById(id);
 async function api(u,o){const r=await fetch(u,o);const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"エラー");return d}
-function show(id){["home","authPage","create","admin"].forEach(x=>$(x).classList.add("hidden"));$(id==="auth"?"authPage":id).classList.remove("hidden");if(id==="home")load();if(id==="admin")adminLoad()}
+function show(id){if(!me&&id!=="auth"){id="auth"}["home","authPage","create","admin"].forEach(x=>$(x).classList.add("hidden"));$(id==="auth"?"authPage":id).classList.remove("hidden");if(id==="home")load();if(id==="admin")adminLoad()}
 function toggleAuth(){register=!register;$("authTitle").textContent=register?"新規登録":"ログイン";document.querySelector("#authPage .primary").textContent=register?"登録してログイン":"ログイン"}
 async function doAuth(){try{const d=await api(register?"/api/register":"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("user").value,password:$("pass").value})});me=d.user;update();show("home")}catch(e){$("msg").textContent=e.message}}
 async function loadMe(){const d=await api("/api/me");me=d.user;update()}
@@ -11,4 +11,4 @@ async function post(){if(!me)return show("auth");const fd=new FormData();fd.appe
 async function adminLoad(){if(!me||me.role!=="superadmin"){$("stats").innerHTML="<p>スーパーAdmin専用</p>";return}const s=await api("/api/admin/stats"),u=await api("/api/admin/users"),p=(await api("/api/posts")).posts;$("stats").innerHTML=Object.entries(s).map(x=>'<div class="stat"><b>'+x[1]+"</b>"+x[0]+"</div>").join("");$("users").innerHTML=u.users.map(x=>'<div class="card"><b>'+esc(x.username)+'</b> <span class="meta">'+x.role+"</span></div>").join("");$("adminPosts").innerHTML=p.map(x=>'<div class="card"><b>'+esc(x.title)+'</b> <span class="meta">'+esc(x.author)+" / "+x.type+'</span><button onclick="del(\''+x.id+'\')">削除</button></div>').join("")}
 async function del(id){if(confirm("削除しますか？")){await api("/api/admin/posts/"+id,{method:"DELETE"});load();adminLoad()}}
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]))}
-loadMe().then(load);
+loadMe().then(()=>{if(me)show("home");else show("auth")});
