@@ -14,6 +14,7 @@ function show(id){
   ["home","authPage","create","profile","admin"].forEach(function(x){$(x).classList.add("hidden");});
   $(id==="auth"?"authPage":id).classList.remove("hidden");
   if(id==="home") load();
+  if(id==="profile") loadProfile();
   if(id==="admin") adminLoad();
 }
 
@@ -179,6 +180,11 @@ document.addEventListener("DOMContentLoaded",function(){
   $("navProfile").addEventListener("click",function(){show(me?"profile":"auth");});
   $("profileLogout").addEventListener("click",async function(){await api("/api/logout",{method:"POST"});me=null;update();show("auth");});
   $("profileSubmit").addEventListener("click",saveProfile);
+  $("avatar").addEventListener("change",function(){
+    var f=$("avatar").files[0];
+    $("avatarName").textContent=f?"✓ "+f.name:"アイコン画像を選択";
+    if(f){$("avatarPreview").src=URL.createObjectURL(f);$("avatarPreview").classList.add("hasImage");}
+  });
   $("thumbnail").addEventListener("change",function(){var f=$("thumbnail").files[0];$("thumbnailName").textContent=f?"✓ "+f.name:"＋ サムネイル画像を選択";});
   $("file").addEventListener("change",function(){updateFileName();var f=$("file").files[0];if(f&&$("type").value==="video"){var u=URL.createObjectURL(f);$("thumbVideo").src=u;$("videoThumbBox").classList.remove("hidden");}});
   $("type").addEventListener("change",function(){var f=$("file").files[0];if($("type").value==="video"&&f){$("thumbVideo").src=URL.createObjectURL(f);$("videoThumbBox").classList.remove("hidden");}else $("videoThumbBox").classList.add("hidden");});
@@ -192,13 +198,33 @@ document.addEventListener("DOMContentLoaded",function(){
   $("viewerClose").addEventListener("click",closeWork);
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
-  loadMe().then(function(){show(me?"home":"auth");});
+  loadMe().then(function(){show(me?"home":"auth");if(me)loadProfile();});
 });
+
+async function loadProfile(){
+  if(!me)return;
+  try{
+    var d=await api("/api/profile/"+encodeURIComponent(me.username));
+    $("bio").value=d.profile.bio||"";
+    var preview=$("avatarPreview");
+    if(preview){
+      preview.src=d.profile.avatarUrl||"";
+      preview.classList.toggle("hasImage",!!d.profile.avatarUrl);
+    }
+  }catch(e){console.error(e);}
+}
 
 async function saveProfile(){
   var msg=$("profileMsg"),fd=new FormData();
   var a=$("avatar").files[0];if(a)fd.append("avatar",a);
   fd.append("bio",$("bio").value);
   msg.textContent="保存中…";
-  try{await api("/api/profile",{method:"POST",body:fd});msg.textContent="保存しました！";}catch(e){msg.textContent="保存できませんでした: "+e.message;}
+  try{
+    var d=await api("/api/profile",{method:"POST",body:fd});
+    if(d.avatarUrl){$("avatarPreview").src=d.avatarUrl;$("avatarPreview").classList.add("hasImage");}
+    $("avatar").value="";
+    $("avatarName").textContent="アイコン画像を選択";
+    msg.textContent="保存しました！";
+    await load();
+  }catch(e){msg.textContent="保存できませんでした: "+e.message;}
 }
