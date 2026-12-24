@@ -399,20 +399,34 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
     }
     // 外部保存先へ直接リダイレクトせず、NOVA HUB側で取得してインライン表示する。
     try{
-      const remote=await fetch(p.fileUrl,{redirect:"follow"});
-      if(!remote.ok)return res.status(502).send("作品ファイルを取得できませんでした");
-      const contentType=remote.headers.get("content-type")||(
-        p.type==="image"?"image/*":
-        p.type==="video"?"video/mp4":
-        p.type==="manga"?"application/pdf":"application/octet-stream"
-      );
-      const buffer=Buffer.from(await remote.arrayBuffer());
-      res.status(200);
-      res.setHeader("Content-Type",contentType.split(";")[0]);
+      // 動画はSafari/iPadが必要とするRangeリクエストをそのままCloudinaryへ中継する。
+      // ファイル全体を一度Buffer化せずストリーミングすることで、ダウンロード扱いを避けて再生する。
+      const headers={};
+      if(req.headers.range)headers.Range=req.headers.range;
+      const remote=await fetch(p.fileUrl,{redirect:"follow",headers});
+      if(!remote.ok&&remote.status!==206)return res.status(502).send("作品ファイルを取得できませんでした");
+
+      let contentType;
+      if(p.type==="video") contentType=remote.headers.get("content-type")?.split(";")[0]||"video/mp4";
+      else if(p.type==="image") contentType=remote.headers.get("content-type")?.split(";")[0]||"image/jpeg";
+      else if(p.type==="manga") contentType=remote.headers.get("content-type")?.split(";")[0]||"application/pdf";
+      else contentType=remote.headers.get("content-type")?.split(";")[0]||"application/octet-stream";
+
+      res.status(remote.status===206?206:200);
+      res.setHeader("Content-Type",contentType);
       res.setHeader("Content-Disposition","inline");
       res.setHeader("X-Content-Type-Options","nosniff");
       res.setHeader("Cache-Control","no-store");
-      return res.send(buffer);
+      res.setHeader("Accept-Ranges","bytes");
+      for(const h of ["content-length","content-range","etag","last-modified"]){
+        const v=remote.headers.get(h);
+        if(v)res.setHeader(h,v);
+      }
+      if(remote.body){
+        const {Readable}=require("stream");
+        return Readable.fromWeb(remote.body).pipe(res);
+      }
+      return res.end();
     }catch(e){
       console.error("media proxy error:",e);
       return res.status(502).send("作品ファイルの読み込みに失敗しました");
