@@ -6,11 +6,15 @@ const bcrypt=require("bcryptjs");
 const multer=require("multer");
 const fs=require("fs");
 const path=require("path");
+const {v2:cloudinary}=require("cloudinary");
+const streamifier=require("streamifier");
 
 const app=express();
 app.set("trust proxy",1);
 const PORT=process.env.PORT||10000;
 const useDB=!!process.env.DATABASE_URL;
+const useCloudinary=!!process.env.CLOUDINARY_URL;
+if(useCloudinary)cloudinary.config({secure:true});
 const data=path.join(__dirname,"data");
 const uploads=path.join(__dirname,"uploads");
 fs.mkdirSync(data,{recursive:true});
@@ -83,6 +87,7 @@ const storage=multer.diskStorage({
   }
 });
 const upload=multer({storage,limits:{fileSize:200*1024*1024}});
+const memoryUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:200*1024*1024}});
 app.use(express.json({limit:"1mb"}));
 app.use(express.urlencoded({extended:true}));
 app.use(session({
@@ -191,7 +196,7 @@ app.get("/view/:id",login,async(req,res)=>{
   res.type("html").send('<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - NOVA HUB</title><style>body{margin:0;background:#070a12;color:#eef2ff;font-family:system-ui,sans-serif;min-height:100vh}header{height:64px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #20283a;box-sizing:border-box}main{height:calc(100vh - 64px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.media,.frame{width:100%;height:100%;max-width:1400px;max-height:100%;border:1px solid #20283a;border-radius:14px;background:#0b101b}.image{object-fit:contain}.game{border:0}h1{font-size:18px;margin:0}</style></head><body><header><h1>'+title+'</h1></header><main>'+body+'</main></body></html>');
 });
 
-app.post("/api/posts",login,upload.single("file"),async(req,res)=>{
+app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).single("file"),async(req,res)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
   const type=String(req.body.type||"");
@@ -200,7 +205,22 @@ app.post("/api/posts",login,upload.single("file"),async(req,res)=>{
     if(req.file)fs.unlinkSync(req.file.path);
     return res.status(400).json({error:"タイトルと正しい種類が必要です"});
   }
-  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl:req.file?"/uploads/"+req.file.filename:null,createdAt:new Date().toISOString()};
+  let fileUrl=null;
+  let publicId=null;
+  if(req.file){
+    if(useCloudinary){
+      const resourceType=type==="video"?"video":"auto";
+      const uploadResult=await new Promise((resolve,reject)=>{
+        const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
+        streamifier.createReadStream(req.file.buffer).pipe(st);
+      });
+      fileUrl=uploadResult.secure_url;
+      publicId=uploadResult.public_id;
+    }else{
+      fileUrl="/uploads/"+req.file.filename;
+    }
+  }
+  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,publicId,createdAt:new Date().toISOString()};
   if(useDB)await pool.query(
     "INSERT INTO posts(id,title,description,type,author,author_id,file_url,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
     [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,p.createdAt]
