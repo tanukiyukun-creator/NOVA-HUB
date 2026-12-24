@@ -409,7 +409,7 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
   let htmlContent=null;
   const originalName=String(reqFile?.originalname||"").toLowerCase();
   const mimeType=String(reqFile?.mimetype||"").toLowerCase();
-  const isHtmlGame=type==="game" && reqFile && (/\\.(html?|xhtml)$/.test(originalName)||mimeType.includes("html"));
+  const isHtmlGame=type==="game" && reqFile && (/\.(html?|xhtml)$/.test(originalName)||mimeType.includes("html"));
   if(reqFile && !isHtmlGame){
     if(useCloudinary){
       const resourceType=type==="video"?"video":(type==="image"?"image":"raw");
