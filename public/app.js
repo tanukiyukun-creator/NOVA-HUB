@@ -37,12 +37,12 @@ function render(){
     return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description)+'</p><div class="meta">@'+esc(p.author)+'</div>'+(p.fileUrl?'<a href="'+p.fileUrl+'" target="_blank" rel="noopener"><button>作品を開く</button></a>':"")+"</article>"
   }).join(""):"<div class='card'>まだ作品がありません。</div>";
 }
-async function post(){
+async function updateFileName(){const input=$("file"),name=$("fileName");if(input.files&&input.files[0]){name.textContent="✓ "+input.files[0].name;}else{name.textContent="＋ ファイルを選択";}}\n$("file").addEventListener("change",updateFileName);\nfunction post(){
   if(!me)return show("auth");
   const fd=new FormData();
   fd.append("title",$("title").value);fd.append("type",$("type").value);fd.append("description",$("desc").value);
   if($("file").files[0])fd.append("file",$("file").files[0]);
-  try{await api("/api/posts",{method:"POST",body:fd});$("postmsg").textContent="公開しました";$("title").value="";$("desc").value="";$("file").value="";await load();show("home")}catch(e){$("postmsg").textContent=e.message}
+  try{await api("/api/posts",{method:"POST",body:fd});$("postmsg").textContent="公開しました";$("title").value="";$("desc").value="";$("file").value="";updateFileName();await load();show("home")}catch(e){$("postmsg").textContent=e.message}
 }
 async function adminLoad(){
   if(!me||me.role!=="superadmin"){show("home");return}
