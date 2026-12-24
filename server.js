@@ -249,7 +249,26 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
   const ps=await getPosts();
   const p=ps.find(x=>x.id===req.params.id);
   if(!p||!p.fileUrl)return res.status(404).send("作品ファイルがありません");
-  if(/^https?:\/\//i.test(p.fileUrl))return res.redirect(p.fileUrl);
+
+  // Cloudinary等の外部保存先は、そのままリダイレクトすると
+  // HTMLゲームが「ダウンロード」扱いになることがあるため、ゲームだけサーバー経由で表示する。
+  if(/^https?:\/\//i.test(p.fileUrl)){
+    if(p.type==="game"){
+      try{
+        const remote=await fetch(p.fileUrl);
+        if(!remote.ok)return res.status(502).send("ゲームファイルを読み込めませんでした");
+        const body=await remote.text();
+        res.setHeader("Content-Type","text/html; charset=utf-8");
+        res.setHeader("Content-Disposition","inline");
+        res.setHeader("X-Content-Type-Options","nosniff");
+        return res.send(body);
+      }catch(e){
+        return res.status(502).send("ゲームファイルの読み込みに失敗しました");
+      }
+    }
+    return res.redirect(p.fileUrl);
+  }
+
   const filePath=path.join(__dirname,p.fileUrl.replace(/^\/uploads\//,""));
   if(!fs.existsSync(filePath))return res.status(404).send("作品ファイルが見つかりません");
   const ext=path.extname(filePath).toLowerCase();
