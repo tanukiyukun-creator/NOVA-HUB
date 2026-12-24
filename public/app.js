@@ -1,31 +1,39 @@
 let me=null,register=false,posts=[];
-const $=id=>document.getElementById(id);
 
-async function api(u,o){
-  const r=await fetch(u,o);
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok) throw Error(d.error||"エラー");
-  return d;
+function $(id){return document.getElementById(id);}
+
+async function api(url,options){
+  const response=await fetch(url,options);
+  const data=await response.json().catch(function(){return {};});
+  if(!response.ok) throw new Error(data.error||"エラー");
+  return data;
 }
 
 function show(id){
-  if(!me&&id!=="auth") id="auth";
-  ["home","authPage","create","admin"].forEach(x=>$(x).classList.add("hidden"));
+  if(!me && id!=="auth") id="auth";
+  ["home","authPage","create","admin"].forEach(function(x){$(x).classList.add("hidden");});
   $(id==="auth"?"authPage":id).classList.remove("hidden");
   if(id==="home") load();
   if(id==="admin") adminLoad();
 }
 
-function toggleAuth(){
-  register=!register;
-  $("authTitle").textContent=register?"新規登録":"ログイン";
-  document.querySelector("#authPage .primary").textContent=register?"登録してログイン":"ログイン";
-  $("msg").textContent="";
+function update(){
+  var b=$("auth");
+  b.textContent=me?"@"+me.username+" / ログアウト":"ログイン";
+  $("adminNav").style.display=me && me.role==="superadmin"?"inline-flex":"none";
+}
+
+async function loadMe(){
+  try{
+    var d=await api("/api/me");
+    me=d.user;
+  }catch(e){me=null;}
+  update();
 }
 
 async function doAuth(){
   try{
-    const d=await api(register?"/api/register":"/api/login",{
+    var d=await api(register?"/api/register":"/api/login",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({username:$("user").value,password:$("pass").value})
@@ -33,59 +41,55 @@ async function doAuth(){
     me=d.user;
     update();
     show("home");
-  }catch(e){$("msg").textContent=e.message}
+  }catch(e){$("msg").textContent=e.message;}
 }
 
-async function loadMe(){
-  try{
-    const d=await api("/api/me");
-    me=d.user;
-    update();
-  }catch(e){me=null;update()}
-}
-
-function update(){
-  const b=$("auth");
-  b.textContent=me?"@"+me.username+" / ログアウト":"ログイン";
-  b.onclick=async()=>{
-    if(me){
-      await api("/api/logout",{method:"POST"});
-      me=null;
-      update();
-      show("auth");
-    }else show("auth");
-  };
-  $("adminNav").style.display=me?.role==="superadmin"?"inline-flex":"none";
+function toggleAuth(){
+  register=!register;
+  $("authTitle").textContent=register?"新規登録":"ログイン";
+  $("authSubmit").textContent=register?"登録してログイン":"ログイン";
+  $("authToggle").textContent=register?"ログインに戻る":"新規登録はこちら";
+  $("msg").textContent="";
 }
 
 async function load(){
+  if(!me) return;
   try{
-    posts=(await api("/api/posts")).posts;
+    var d=await api("/api/posts");
+    posts=d.posts||[];
     render();
-  }catch(e){
-    if(!me) show("auth");
-  }
+  }catch(e){console.error(e);}
 }
 
 function render(){
-  const q=($("q").value||"").toLowerCase(),f=$("f").value;
-  const icons={manga:"📖",game:"🎮",video:"🎬",image:"🖼️"};
-  const a=posts.filter(p=>(!f||p.type===f)&&((p.title+" "+p.description+" "+p.author).toLowerCase().includes(q)));
-  $("posts").innerHTML=a.length?a.map(p=>{
-    const preview=p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+p.fileUrl+'" alt="">':'<div class="thumb">'+icons[p.type]+"</div>";
-    return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description)+'</p><div class="meta">@'+esc(p.author)+'</div>'+(p.fileUrl?'<a href="'+p.fileUrl+'" target="_blank" rel="noopener"><button>作品を開く</button></a>':"")+"</article>";
+  var q=($("q").value||"").toLowerCase();
+  var f=$("f").value;
+  var icons={manga:"📖",game:"🎮",video:"🎬",image:"🖼️"};
+  var filtered=posts.filter(function(p){
+    return (!f||p.type===f) && ((p.title+" "+p.description+" "+p.author).toLowerCase().indexOf(q)>=0);
+  });
+  $("posts").innerHTML=filtered.length?filtered.map(function(p){
+    var preview=p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+p.fileUrl+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>";
+    var open=p.fileUrl?'<a href="'+p.fileUrl+'" target="_blank" rel="noopener"><button type="button">作品を開く</button></a>':"";
+    return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">@'+esc(p.author)+'</div>'+open+"</article>";
   }).join(""):"<div class='card'>まだ作品がありません。</div>";
 }
 
+function esc(s){
+  return String(s).replace(/[&<>"']/g,function(m){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m];
+  });
+}
+
 function updateFileName(){
-  const input=$("file"),name=$("fileName");
-  if(input.files&&input.files[0]) name.textContent="✓ "+input.files[0].name;
-  else name.textContent="＋ ファイルを選択";
+  var input=$("file");
+  var name=$("fileName");
+  name.textContent=input.files&&input.files[0]?"✓ "+input.files[0].name:"＋ ファイルを選択";
 }
 
 async function post(){
-  if(!me) return show("auth");
-  const fd=new FormData();
+  if(!me){show("auth");return;}
+  var fd=new FormData();
   fd.append("title",$("title").value);
   fd.append("type",$("type").value);
   fd.append("description",$("desc").value);
@@ -99,34 +103,51 @@ async function post(){
     updateFileName();
     await load();
     show("home");
-  }catch(e){$("postmsg").textContent=e.message}
+  }catch(e){$("postmsg").textContent=e.message;}
 }
 
 async function adminLoad(){
-  if(!me||me.role!=="superadmin"){show("home");return}
+  if(!me||me.role!=="superadmin"){show("home");return;}
   try{
-    const s=await api("/api/admin/stats");
-    const u=await api("/api/admin/users");
-    const p=(await api("/api/posts")).posts;
-    $("stats").innerHTML=Object.entries(s).map(x=>'<div class="stat"><b>'+x[1]+"</b>"+x[0]+"</div>").join("");
-    $("users").innerHTML=u.users.map(x=>'<div class="card"><b>'+esc(x.username)+'</b> <span class="meta">'+esc(x.role)+"</span></div>").join("");
-    $("adminPosts").innerHTML=p.map(x=>'<div class="card"><b>'+esc(x.title)+'</b> <span class="meta">'+esc(x.author)+" / "+esc(x.type)+'</span><button onclick="del(\''+x.id+"\')">削除</button></div>").join("")||"<p>作品なし</p>";
-  }catch(e){console.error(e)}
+    var s=await api("/api/admin/stats");
+    var u=await api("/api/admin/users");
+    var p=(await api("/api/posts")).posts||[];
+    $("stats").innerHTML=Object.keys(s).map(function(k){return '<div class="stat"><b>'+s[k]+"</b>"+k+"</div>";}).join("");
+    $("users").innerHTML=u.users.map(function(x){return '<div class="card"><b>'+esc(x.username)+'</b> <span class="meta">'+esc(x.role)+'</span></div>';}).join("");
+    $("adminPosts").innerHTML=p.map(function(x){
+      return '<div class="card"><b>'+esc(x.title)+'</b> <span class="meta">'+esc(x.author)+" / "+esc(x.type)+'</span> <button type="button" data-delete="'+esc(x.id)+'">削除</button></div>';
+    }).join("")||"<p>作品なし</p>";
+    document.querySelectorAll("[data-delete]").forEach(function(btn){
+      btn.addEventListener("click",function(){del(btn.getAttribute("data-delete"));});
+    });
+  }catch(e){console.error(e);}
 }
 
 async function del(id){
-  if(confirm("削除しますか？")){
-    await api("/api/admin/posts/"+id,{method:"DELETE"});
-    await load();
-    await adminLoad();
-  }
+  if(!confirm("削除しますか？")) return;
+  await api("/api/admin/posts/"+encodeURIComponent(id),{method:"DELETE"});
+  await load();
+  await adminLoad();
 }
 
-function esc(s){
-  return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));
-}
-
-document.addEventListener("DOMContentLoaded",()=>{
+document.addEventListener("DOMContentLoaded",function(){
+  $("brand").addEventListener("click",function(){show("home");});
+  $("navHome").addEventListener("click",function(){show("home");});
+  $("navCreate").addEventListener("click",function(){show("create");});
+  $("adminNav").addEventListener("click",function(){show("admin");});
+  $("auth").addEventListener("click",async function(){
+    if(me){
+      await api("/api/logout",{method:"POST"});
+      me=null; update(); show("auth");
+    }else show("auth");
+  });
+  $("heroCreate").addEventListener("click",function(){show("create");});
+  $("heroSearch").addEventListener("click",function(){$("q").focus();});
+  $("authSubmit").addEventListener("click",doAuth);
+  $("authToggle").addEventListener("click",toggleAuth);
+  $("postSubmit").addEventListener("click",post);
+  $("q").addEventListener("input",render);
+  $("f").addEventListener("change",render);
   $("file").addEventListener("change",updateFileName);
-  loadMe().then(()=>{if(me)show("home");else show("auth")});
+  loadMe().then(function(){show(me?"home":"auth");});
 });
