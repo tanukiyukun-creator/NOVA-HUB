@@ -61,3 +61,5 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .profileIcon{width:42px!important;height:42px!important;padding:0!important;border-radius:50%!important;font-size:20px!important;display:inline-flex!important;align-items:center;justify-content:center;background:#272727!important;color:#fff!important;border:0!important}
 .topbar nav{min-width:auto!important;gap:10px}
 .adminNav,.account{display:none!important}
+
+.profileIcon.loggedIn{width:auto!important;min-width:42px!important;padding:0 12px!important;gap:7px;font-size:13px!important;font-weight:600}.profileUser{white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis}.profileOnlineDot{width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;flex:none}
