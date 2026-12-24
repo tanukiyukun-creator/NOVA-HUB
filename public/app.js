@@ -136,36 +136,9 @@ async function openWork(id,type){
   if(type==="game"){
     var gf=$("gameFrame");
     if(gf){
-      gf.srcdoc='<div style="font-family:system-ui,sans-serif;padding:24px;background:#111;color:#fff">ゲームを読み込み中…</div>';
-      try{
-        var gr=await fetch(url,{credentials:"same-origin",cache:"no-store"});
-        if(!gr.ok)throw new Error("ゲームを読み込めませんでした ("+gr.status+")");
-        var html=await gr.text();
-        if(!html.trim())throw new Error("ゲームHTMLが空です");
-
-        // srcdocではなくBlob URLにする。
-        // Blob URLはNOVA HUB自身のオリジンで作られるため、
-        // HTMLゲームのJavaScript/localStorage等が動きやすく、直接URLへ遷移しないのでダウンロードも起きない。
-        if(!/<base\\s/i.test(html)){
-          if(/<head[\\s>]/i.test(html)){
-            html=html.replace(/<head([^>]*)>/i,'<head$1><base href="'+location.origin+'/">');
-          }else{
-            html='<!doctype html><html><head><meta charset="utf-8"><base href="'+location.origin+'/"></head><body>'+html+'</body></html>';
-          }
-        }
-        var blob=new Blob([html],{type:"text/html"});
-        var blobUrl=URL.createObjectURL(blob);
-        gf.dataset.blobUrl=blobUrl;
-        gf.src=blobUrl;
-        gf.addEventListener("load",function(){
-          try{
-            var old=gf.dataset.blobUrl;
-            if(old&&old!==gf.src)URL.revokeObjectURL(old);
-          }catch(e){}
-        },{once:true});
-      }catch(e){
-        gf.srcdoc='<div style="font-family:system-ui,sans-serif;padding:24px;background:#111;color:#fff"><h2>ゲームを表示できません</h2><p>'+esc(String(e.message||e))+'</p></div>';
-      }
+      // 専用の同一オリジンゲームページをiframeで表示する。
+      // API/CloudinaryのファイルURLをブラウザに直接渡さないのでダウンロードが発生しない。
+      gf.src="/game/"+encodeURIComponent(id);
     }
   }
   try{await api("/api/posts/"+encodeURIComponent(id)+"/view");p.viewsCount=Number(p.viewsCount||0)+1;}catch(e){}
