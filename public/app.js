@@ -61,7 +61,7 @@ function render(){
   });
   $("posts").innerHTML=filtered.length?filtered.map(function(p){
     var preview=p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+p.fileUrl+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>";
-    var open=p.fileUrl?'<a href="/view/'+encodeURIComponent(p.id)+'" target="_blank" rel="noopener"><button type="button">作品を開く</button></a>':"";
+    var open=p.fileUrl?'<button type="button" class="openWork" data-open-id="'+esc(p.id)+'" data-open-type="'+esc(p.type)+'">作品を開く</button>':"";
     return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">@'+esc(p.author)+'</div>'+open+"</article>";
   }).join(""):"<div class='card'>まだ作品がありません。</div>";
 }
@@ -72,6 +72,23 @@ function esc(s){
   });
 }
 
+function openWork(id,type){
+  var modal=$("viewerModal"),title=$("viewerTitle"),body=$("viewerBody");
+  var p=posts.find(function(x){return String(x.id)===String(id);});
+  if(!p)return;
+  title.textContent=p.title;
+  var url="/api/posts/"+encodeURIComponent(id)+"/file";
+  if(type==="image") body.innerHTML='<img class="viewerImage" src="'+url+'" alt="">';
+  else if(type==="video") body.innerHTML='<video class="viewerVideo" src="'+url+'" controls autoplay playsinline></video>';
+  else body.innerHTML='<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
+  modal.classList.remove("hidden");
+  document.body.classList.add("viewerOpen");
+}
+function closeWork(){
+  $("viewerModal").classList.add("hidden");
+  $("viewerBody").innerHTML="";
+  document.body.classList.remove("viewerOpen");
+}
 function updateFileName(){
   var input=$("file"),name=$("fileName");
   name.textContent=input.files&&input.files[0]?"✓ "+input.files[0].name:"＋ ファイルを選択";
@@ -152,6 +169,10 @@ document.addEventListener("DOMContentLoaded",function(){
   $("postSubmit").addEventListener("click",function(e){e.preventDefault();post();});
   $("q").addEventListener("input",render);
   $("f").addEventListener("change",render);
+  $("posts").addEventListener("click",function(e){var b=e.target.closest(".openWork");if(b)openWork(b.getAttribute("data-open-id"),b.getAttribute("data-open-type"));});
   $("file").addEventListener("change",updateFileName);
+  $("viewerClose").addEventListener("click",closeWork);
+  $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
   loadMe().then(function(){show(me?"home":"auth");});
 });
