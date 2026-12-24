@@ -297,7 +297,7 @@ app.get("/api/posts/:id/thumbnail",login,async(req,res)=>{
   try{
     const p=(await getPosts()).find(x=>x.id===req.params.id);
     if(!p||!p.thumbnailUrl)return res.status(404).send("サムネイルがありません");
-    if(!/^https?:\\/\\//i.test(p.thumbnailUrl))return res.redirect(p.thumbnailUrl);
+    if(!/^https?:\/\//i.test(p.thumbnailUrl))return res.redirect(p.thumbnailUrl);
     const remote=await fetch(p.thumbnailUrl,{redirect:"follow"});
     if(!remote.ok)return res.status(502).send("サムネイルを取得できません");
     const contentType=remote.headers.get("content-type")||"image/jpeg";
@@ -321,7 +321,7 @@ app.get("/api/profile/:username/avatar",login,async(req,res)=>{
     const r=await pool.query("SELECT avatar_url AS \"avatarUrl\" FROM profiles WHERE user_id=$1",[u.id]);
     const avatarUrl=r.rows[0]?.avatarUrl;
     if(!avatarUrl)return res.status(404).send("アイコンがありません");
-    if(!/^https?:\\/\\//i.test(avatarUrl))return res.redirect(avatarUrl);
+    if(!/^https?:\/\//i.test(avatarUrl))return res.redirect(avatarUrl);
     const remote=await fetch(avatarUrl,{redirect:"follow"});
     if(!remote.ok)return res.status(502).send("アイコンを取得できません");
     const contentType=remote.headers.get("content-type")||"image/jpeg";
