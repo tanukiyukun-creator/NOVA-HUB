@@ -247,6 +247,48 @@ app.get("/api/profile/:username",login,async(req,res)=>{
   res.json({profile:{username:u.username,avatarUrl:r.rows[0]?.avatarUrl||null,bio:r.rows[0]?.bio||""}});
 });
 
+app.get("/game/:id",async(req,res)=>{
+  try{
+    const ps=await getPosts();
+    const p=ps.find(x=>String(x.id)===String(req.params.id));
+    if(!p||p.type!=="game")return res.status(404).type("html").send("<!doctype html><html><body style='margin:0;background:#111;color:#fff;font-family:sans-serif;padding:24px'>ゲームが見つかりません。</body></html>");
+
+    let html=null;
+    if(useDB){
+      const r=await pool.query('SELECT html_content AS "htmlContent",file_url AS "fileUrl" FROM posts WHERE id=$1',[p.id]);
+      html=r.rows[0]?.htmlContent||null;
+      if(!html&&r.rows[0]?.fileUrl) p.fileUrl=r.rows[0].fileUrl;
+    }else{
+      html=p.htmlContent||null;
+    }
+
+    if(!html&&p.fileUrl&&/^https?:\/\//i.test(p.fileUrl)){
+      const remote=await fetch(p.fileUrl,{redirect:"follow"});
+      if(!remote.ok)throw new Error("保存されたゲームファイルを取得できませんでした");
+      html=await remote.text();
+      if(useDB)await pool.query("UPDATE posts SET html_content=$1 WHERE id=$2",[html,p.id]);
+    }
+
+    if(!html)return res.status(404).type("html").send("<!doctype html><html><body style='margin:0;background:#111;color:#fff;font-family:sans-serif;padding:24px'>ゲームHTMLが保存されていません。</body></html>");
+
+    // 外部CDNやFirebaseのモジュールは元のHTMLのまま動かす。
+    // 相対パスだけはNOVA HUBのルートを基準にする。
+    if(!/<base[\\s>]/i.test(html) && /<head[\\s>]/i.test(html)){
+      html=html.replace(/<head([^>]*)>/i,'<head$1><base href="'+req.protocol+'://'+req.get("host")+'/">');
+    }
+
+    res.status(200);
+    res.type("html");
+    res.setHeader("X-Content-Type-Options","nosniff");
+    res.setHeader("Cache-Control","no-store, no-cache, must-revalidate, max-age=0");
+    res.setHeader("Content-Security-Policy","default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; img-src * data: blob: https:; media-src * data: blob: https:; connect-src * data: blob: https:; font-src * data: blob: https:; script-src * data: blob: 'unsafe-inline' 'unsafe-eval'; style-src * data: blob: 'unsafe-inline' https:;");
+    return res.send(html);
+  }catch(e){
+    console.error("game route error:",e);
+    res.status(500).type("html").send("<!doctype html><html><body style='margin:0;background:#111;color:#fff;font-family:sans-serif;padding:24px'><h2>ゲームを読み込めません</h2><p>"+String(e.message||e).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]))+"</p></body></html>");
+  }
+});
+
 app.get("/api/posts/:id/file",login,async(req,res)=>{
   const ps=await getPosts();
   const p=ps.find(x=>x.id===req.params.id);
