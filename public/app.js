@@ -21,6 +21,8 @@ function show(id){
 }
 
 function update(){
+  var adminMenu=$("menuAdmin");
+  if(adminMenu)adminMenu.classList.toggle("hidden",!(me&&me.role==="superadmin"));
   var p=$("navProfile");
   if(p){
     p.title=me?"ログイン中":"ログインしていません";
@@ -296,7 +298,7 @@ async function post(){
   }
 }
 
-async function adminLoad(){
+async async function adminLoad(){
   if(!me||me.role!=="superadmin"){show("home");return;}
   try{
     var s=await api("/api/admin/stats");
