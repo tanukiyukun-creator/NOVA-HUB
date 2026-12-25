@@ -532,8 +532,8 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
   const isHtmlGame=type==="game" && reqFile && (/\.(html?|xhtml)$/.test(originalName)||mimeType.includes("html"));
   if(reqFiles.length && !isHtmlGame){
     if(useCloudinary){
-      const resourceType=type==="video"?"video":(type==="image"?"image":"raw");
       for(const f of reqFiles){
+        const resourceType=type==="video"?"video":(type==="image"?"image":(type==="manga"&&String(f.mimetype||"").toLowerCase().startsWith("image/")?"image":"raw"));
         const uploadResult=await new Promise((resolve,reject)=>{
           const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
           streamifier.createReadStream(f.buffer).pipe(st);
