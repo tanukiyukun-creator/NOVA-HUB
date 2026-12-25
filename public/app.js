@@ -11,11 +11,13 @@ async function api(url,options){
 
 function show(id){
   if(!me && id!=="auth") id="auth";
-  ["home","authPage","create","profile","admin"].forEach(function(x){$(x).classList.add("hidden");});
+  ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden");});
   $(id==="auth"?"authPage":id).classList.remove("hidden");
   if(id==="home") load();
+  if(id==="manage") manageLoad();
   if(id==="profile") loadProfile();
   if(id==="admin") adminLoad();
+  closeMenu();
 }
 
 function update(){
@@ -62,6 +64,28 @@ function toggleAuth(){
   $("authToggle").textContent=register?"ログインに戻る":"新規登録はこちら";
   $("msg").textContent="";
 }
+
+async function manageLoad(){
+  var box=$("myPosts");
+  if(!box||!me)return;
+  box.innerHTML="<p class='muted'>読み込み中…</p>";
+  try{
+    var d=await api("/api/posts");
+    var mine=(d.posts||[]).filter(function(p){return String(p.authorId)===String(me.id)||String(p.author).toLowerCase()===String(me.username).toLowerCase();});
+    box.innerHTML=mine.length?mine.map(function(p){
+      var thumb=thumbnailUrl(p);
+      var image=thumb?'<img class="myPostThumb" src="'+esc(thumb)+'" alt="">':'<div class="myPostThumb"></div>';
+      return '<div class="myPostItem">'+image+'<div class="myPostInfo"><b>'+esc(p.title)+'</b><small>'+esc(p.type)+'　👁 '+Number(p.viewsCount||0)+' 回視聴</small><div class="myPostActions"><button type="button" data-manage-open="'+esc(p.id)+'" data-manage-type="'+esc(p.type)+'">開く</button><button type="button" class="danger" data-manage-delete="'+esc(p.id)+'">削除</button></div></div></div>';
+    }).join(""):"<p class='muted'>まだ作品を投稿していません。</p>";
+    box.querySelectorAll("[data-manage-open]").forEach(function(b){b.addEventListener("click",function(){openWork(b.dataset.manageOpen,b.dataset.manageType);});});
+    box.querySelectorAll("[data-manage-delete]").forEach(function(b){b.addEventListener("click",async function(){
+      if(!confirm("この作品を削除しますか？"))return;
+      try{await api("/api/posts/"+encodeURIComponent(b.dataset.manageDelete),{method:"DELETE"});await load();manageLoad();}catch(e){alert(e.message);}
+    });});
+  }catch(e){box.innerHTML="<p>読み込みに失敗しました: "+esc(e.message)+"</p>";}
+}
+
+function closeMenu(){var m=$("sideMenu");if(m)m.classList.add("hidden");}
 
 async function load(){
   if(!me)return;
@@ -296,6 +320,16 @@ async function del(id){
 }
 
 document.addEventListener("DOMContentLoaded",function(){
+  var menuButton=document.querySelector(".menuBtn");
+  if(menuButton)menuButton.addEventListener("click",function(){if(me)$("sideMenu").classList.remove("hidden");else show("auth");});
+  if($("sideMenuClose"))$("sideMenuClose").addEventListener("click",closeMenu);
+  if($("sideMenuBackdrop"))$("sideMenuBackdrop").addEventListener("click",closeMenu);
+  document.querySelectorAll("[data-menu]").forEach(function(b){b.addEventListener("click",async function(){
+    var action=b.getAttribute("data-menu");
+    if(action==="logout"){await api("/api/logout",{method:"POST"});me=null;update();closeMenu();show("auth");return;}
+    show(action);
+  });});
+  if(me&&me.role==="superadmin"&&$("menuAdmin"))$("menuAdmin").classList.remove("hidden");
   $("brand").addEventListener("click",function(){show("home");});
   $("navCreate").addEventListener("click",function(){show("create");});
   if($("adminNav"))$("adminNav").addEventListener("click",function(){show("admin");});
