@@ -123,3 +123,6 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .myPostActions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .myPostActions button{border:1px solid #3a414e;background:#202632;color:#fff;border-radius:8px;padding:7px 10px;cursor:pointer}
 .myPostActions .danger{background:#3a1818;border-color:#713535}
+
+/* 複数画像・漫画ページ表示 */
+.multiImageViewer,.mangaViewer{width:100%;height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px;box-sizing:border-box;background:#000}.multiPage,.mangaPage{display:block;max-width:100%;width:auto;height:auto;object-fit:contain;border-radius:4px;background:#111}.mangaPage{max-width:min(900px,100%)}
