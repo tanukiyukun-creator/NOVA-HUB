@@ -163,6 +163,7 @@ async function openWork(id,type){
   var pageControls=(type==="image"||type==="manga")&&urls.length>1
     ? '<div class="pageControls"><button type="button" id="pagePrev">‹ 前へ</button><span id="pageIndicator">1 / '+urls.length+'</span><button type="button" id="pageNext">次へ ›</button></div>'
     : '';
+  var fullscreenControl='<button type="button" id="viewerFullscreen" class="mediaFullscreen" title="作品を大きく表示" aria-label="作品を大きく表示">⛶</button>';
   var galleryThumbs=(type==="image"||type==="manga")&&urls.length>1
     ? '<div class="galleryThumbs" id="galleryThumbs">'+urls.map(function(_,i){return '<button type="button" class="galleryThumb'+(i===0?' active':'')+'" data-gallery-page="'+i+'"><img src="'+esc(mediaUrl(p,i))+'" alt="'+(i+1)+'ページ目"></button>';}).join("")+'</div>'
     : '';
@@ -178,7 +179,7 @@ async function openWork(id,type){
   body.innerHTML=
     '<div class="youtubeViewerLayout">'+
       '<div class="viewerMain">'+
-        '<div class="viewerMedia" id="viewerMedia">'+media+pageControls+'</div>'+galleryThumbs+
+        '<div class="viewerMedia" id="viewerMedia">'+media+pageControls+fullscreenControl+'</div>'+galleryThumbs+
         '<h1 class="viewerWorkTitle">'+esc(p.title)+'</h1>'+
         '<div class="viewerChannelRow">'+
           (avatarUrl(p)?'<img class="viewerAvatar" src="'+esc(avatarUrl(p))+'" alt="">':'<span class="viewerAvatar viewerAvatarFallback">👤</span>')+
