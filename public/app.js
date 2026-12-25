@@ -425,7 +425,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   $("viewerClose").addEventListener("click",closeWork);
   $("viewerBack").addEventListener("click",closeWork);
-  $("viewerFullscreen").addEventListener("click",function(){var target=$("viewerPanel")||$("viewerModal");try{if(document.fullscreenElement){document.exitFullscreen();}else if(target.requestFullscreen){target.requestFullscreen();}else if(target.webkitRequestFullscreen){target.webkitRequestFullscreen();}}catch(e){}});
+  $("viewerFullscreen").addEventListener("click",function(){var target=$("viewerMedia");if(!target)return;try{if(document.fullscreenElement){document.exitFullscreen();}else if(target.requestFullscreen){target.requestFullscreen();}else if(target.webkitRequestFullscreen){target.webkitRequestFullscreen();}}catch(e){}});
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
   loadMe().then(function(){show(me?"home":"auth");if(me)loadProfile();});
