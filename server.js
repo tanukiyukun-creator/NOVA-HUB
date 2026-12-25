@@ -69,6 +69,11 @@ async function initDB(){
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS views_count INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS file_urls TEXT;
+    CREATE TABLE IF NOT EXISTS user_sessions(
+      sid VARCHAR NOT NULL PRIMARY KEY,
+      sess JSON NOT NULL,
+      expire TIMESTAMP(6) NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS post_reactions(
       post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
