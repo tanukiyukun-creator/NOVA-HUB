@@ -298,7 +298,7 @@ async function post(){
   }
 }
 
-async async function adminLoad(){
+async function adminLoad(){
   if(!me||me.role!=="superadmin"){show("home");return;}
   try{
     var s=await api("/api/admin/stats");
