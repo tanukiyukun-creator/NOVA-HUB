@@ -163,6 +163,9 @@ async function openWork(id,type){
   var pageControls=(type==="image"||type==="manga")&&urls.length>1
     ? '<div class="pageControls"><button type="button" id="pagePrev">‹ 前へ</button><span id="pageIndicator">1 / '+urls.length+'</span><button type="button" id="pageNext">次へ ›</button></div>'
     : '';
+  var galleryThumbs=(type==="image"||type==="manga")&&urls.length>1
+    ? '<div class="galleryThumbs" id="galleryThumbs">'+urls.map(function(_,i){return '<button type="button" class="galleryThumb'+(i===0?' active':'')+'" data-gallery-page="'+i+'"><img src="'+esc(mediaUrl(p,i))+'" alt="'+(i+1)+'ページ目"></button>';}).join("")+'</div>'
+    : '';
 
   var related=posts.filter(function(x){return String(x.id)!==String(id);}).slice(0,8);
   var relatedHtml=related.length?related.map(function(x){
@@ -175,7 +178,7 @@ async function openWork(id,type){
   body.innerHTML=
     '<div class="youtubeViewerLayout">'+
       '<div class="viewerMain">'+
-        '<div class="viewerMedia" id="viewerMedia">'+media+pageControls+'</div>'+
+        '<div class="viewerMedia" id="viewerMedia">'+media+pageControls+'</div>'+galleryThumbs'+
         '<h1 class="viewerWorkTitle">'+esc(p.title)+'</h1>'+
         '<div class="viewerChannelRow">'+
           (avatarUrl(p)?'<img class="viewerAvatar" src="'+esc(avatarUrl(p))+'" alt="">':'<span class="viewerAvatar viewerAvatarFallback">👤</span>')+
@@ -203,11 +206,30 @@ async function openWork(id,type){
     var ind=$("pageIndicator");if(ind)ind.textContent=(viewerPageIndex+1)+" / "+viewerPageUrls.length;
     var prev=$("pagePrev"),next=$("pageNext");
     if(prev)prev.disabled=viewerPageIndex<=0;if(next)next.disabled=viewerPageIndex>=viewerPageUrls.length-1;
+    document.querySelectorAll("[data-gallery-page]").forEach(function(b){
+      b.classList.toggle("active",Number(b.getAttribute("data-gallery-page"))===viewerPageIndex);
+    });
   }
   if((type==="image"||type==="manga")&&urls.length>1){
     updateViewerPage();
     $("pagePrev").addEventListener("click",function(){if(viewerPageIndex>0){viewerPageIndex--;updateViewerPage();}});
     $("pageNext").addEventListener("click",function(){if(viewerPageIndex<viewerPageUrls.length-1){viewerPageIndex++;updateViewerPage();}});
+    body.querySelectorAll("[data-gallery-page]").forEach(function(b){
+      b.addEventListener("click",function(){viewerPageIndex=Number(b.getAttribute("data-gallery-page"))||0;updateViewerPage();});
+    });
+    var wrap=$("pageViewerImage");
+    if(wrap){
+      var touchStartX=0;
+      wrap.addEventListener("touchstart",function(e){if(e.touches&&e.touches[0])touchStartX=e.touches[0].clientX;},{passive:true});
+      wrap.addEventListener("touchend",function(e){
+        if(!e.changedTouches||!e.changedTouches[0])return;
+        var dx=e.changedTouches[0].clientX-touchStartX;
+        if(Math.abs(dx)<45)return;
+        if(dx<0&&viewerPageIndex<viewerPageUrls.length-1)viewerPageIndex++;
+        if(dx>0&&viewerPageIndex>0)viewerPageIndex--;
+        updateViewerPage();
+      },{passive:true});
+    }
   }
 
   if(type==="video"){
