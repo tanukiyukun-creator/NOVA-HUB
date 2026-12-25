@@ -68,6 +68,7 @@ async function initDB(){
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS html_content TEXT;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS views_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS file_urls TEXT;
     CREATE TABLE IF NOT EXISTS post_reactions(
       post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -115,7 +116,7 @@ async function getUsers(){
 async function getPosts(){
   if(useDB){
     const r=await pool.query("SELECT p.id,p.title,p.description,p.type,p.author,p.author_id AS \"authorId\",p.file_url AS \"fileUrl\",p.thumbnail_url AS \"thumbnailUrl\",p.comments_enabled AS \"commentsEnabled\",p.views_count AS \"viewsCount\",p.created_at AS \"createdAt\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id ORDER BY p.created_at DESC");
-    return r.rows.map(x=>({...x,createdAt:new Date(x.createdAt).toISOString(),commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0)}));
+    return r.rows.map(x=>({...x,fileUrls:(()=>{try{const a=JSON.parse(x.fileUrls||"");return Array.isArray(a)?a:[];}catch(e){return []}})(),createdAt:new Date(x.createdAt).toISOString(),commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0)}));
   }
   return [...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
@@ -359,9 +360,15 @@ app.get("/api/profile/:username/avatar",login,async(req,res)=>{
 });
 
 app.get("/api/posts/:id/file",login,async(req,res)=>{
+  // 複数画像・漫画ページは ?page=N で指定されたファイルを配信する。
+  const requestedPage=Math.max(0,Number.parseInt(req.query.page||"0",10)||0);
   const ps=await getPosts();
   const p=ps.find(x=>x.id===req.params.id);
-  if(!p||(!p.fileUrl&&!p.htmlContent))return res.status(404).send("作品ファイルがありません");
+  if(!p||(!p.fileUrl&&!p.htmlContent&&!p.fileUrls?.length))return res.status(404).send("作品ファイルがありません");
+  if(p.fileUrls?.length&&p.type!=="game"){
+    const pageUrl=p.fileUrls[requestedPage]||p.fileUrls[0];
+    p.fileUrl=pageUrl;
+  }
 
   // HTMLゲームはCloudinaryのraw配信を使わず、NOVA HUB自身からHTMLとして返す。
   // これにより「HTMLファイルをダウンロード」ではなく、その場でゲームを表示できる。
@@ -504,10 +511,11 @@ app.get("/view/:id",login,async(req,res)=>{
   res.type("html").send('<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - NOVA HUB</title><style>body{margin:0;background:#070a12;color:#eef2ff;font-family:system-ui,sans-serif;min-height:100vh}header{height:64px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #20283a;box-sizing:border-box}main{height:calc(100vh - 64px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.media,.frame{width:100%;height:100%;max-width:1400px;max-height:100%;border:1px solid #20283a;border-radius:14px;background:#0b101b}.image{object-fit:contain}.game{border:0}h1{font-size:18px;margin:0}</style></head><body><header><h1>'+title+'</h1></header><main>'+body+'</main></body></html>');
 });
 
-app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:1},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
+app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:20},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
-  const reqFile=useCloudinary?req.files?.file?.[0]:req.files?.file?.[0];
+  const reqFiles=req.files?.file||[];
+  const reqFile=reqFiles[0];
   const thumbFile=useCloudinary?req.files?.thumbnail?.[0]:req.files?.thumbnail?.[0];
   const type=String(req.body.type||"");
   const title=String(req.body.title||"").trim();
@@ -516,22 +524,27 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
     return res.status(400).json({error:"タイトルと正しい種類が必要です"});
   }
   let fileUrl=null;
+  let fileUrls=[];
   let publicId=null;
   let htmlContent=null;
   const originalName=String(reqFile?.originalname||"").toLowerCase();
   const mimeType=String(reqFile?.mimetype||"").toLowerCase();
   const isHtmlGame=type==="game" && reqFile && (/\.(html?|xhtml)$/.test(originalName)||mimeType.includes("html"));
-  if(reqFile && !isHtmlGame){
+  if(reqFiles.length && !isHtmlGame){
     if(useCloudinary){
       const resourceType=type==="video"?"video":(type==="image"?"image":"raw");
-      const uploadResult=await new Promise((resolve,reject)=>{
-        const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
-        streamifier.createReadStream(reqFile.buffer).pipe(st);
-      });
-      fileUrl=uploadResult.secure_url;
-      publicId=uploadResult.public_id;
+      for(const f of reqFiles){
+        const uploadResult=await new Promise((resolve,reject)=>{
+          const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
+          streamifier.createReadStream(f.buffer).pipe(st);
+        });
+        fileUrls.push(uploadResult.secure_url);
+        if(!fileUrl)fileUrl=uploadResult.secure_url;
+        if(!publicId)publicId=uploadResult.public_id;
+      }
     }else{
-      fileUrl="/uploads/"+reqFile.filename;
+      fileUrls=reqFiles.map(f=>"/uploads/"+f.filename);
+      fileUrl=fileUrls[0]||null;
     }
   }
   if(isHtmlGame){
@@ -552,10 +565,11 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
     }
   }
   const commentsEnabled=String(req.body.commentsEnabled||"true")!=="false";
-  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,thumbnailUrl,htmlContent,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString()};
+  if(!fileUrls.length&&fileUrl)fileUrls=[fileUrl];
+  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,fileUrls,thumbnailUrl,htmlContent,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString()};
   if(useDB)await pool.query(
-    "INSERT INTO posts(id,title,description,type,author,author_id,file_url,thumbnail_url,comments_enabled,views_count,html_content,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
-    [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,p.thumbnailUrl,p.commentsEnabled,p.viewsCount,p.htmlContent,p.createdAt]
+    "INSERT INTO posts(id,title,description,type,author,author_id,file_url,file_urls,thumbnail_url,comments_enabled,views_count,html_content,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+    [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,JSON.stringify(p.fileUrls),p.thumbnailUrl,p.commentsEnabled,p.viewsCount,p.htmlContent,p.createdAt]
   );
   else{posts.push(p);save("posts.json",posts)}
   res.json({post:p});
