@@ -121,8 +121,10 @@ function cloudinaryMediaUrl(p){
   return s;
 }
 function mediaUrl(p){
-  var direct=cloudinaryMediaUrl(p);
-  return direct||("/api/posts/"+encodeURIComponent(p.id)+"/file");
+  // 作品本体は必ずNOVA HUBのプロキシを通す。
+  // CloudinaryのURLを直接開くと、動画・PDF・一部画像がiPad/Safariで
+  // 表示ではなくダウンロード扱いになることがあるため。
+  return "/api/posts/"+encodeURIComponent(p.id)+"/file";
 }
 function thumbnailUrl(p){
   return p.thumbnailUrl ? "/api/posts/"+encodeURIComponent(p.id)+"/thumbnail" : (p.fileUrl&&p.type==="image" ? mediaUrl(p) : "");
