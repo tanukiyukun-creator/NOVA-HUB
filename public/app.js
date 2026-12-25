@@ -1,4 +1,5 @@
 let me=null,register=false,posts=[],feedSort="recommended",currentFilter="";
+let viewerPageIndex=0,viewerPageUrls=[],viewerPageType="";
 
 function $(id){return document.getElementById(id);}
 
@@ -149,17 +150,19 @@ async function openWork(id,type){
   title.textContent=p.title;
   var urls=fileUrls(p);
   var url=mediaUrl(p,0);
+  viewerPageIndex=0;viewerPageUrls=urls.slice();viewerPageType=type;
   var media=type==="image"
-    ? (urls.length>1
-      ? '<div class="multiImageViewer">'+urls.map(function(_,i){return '<img class="viewerImage multiPage" src="'+esc(mediaUrl(p,i))+'" alt="画像 '+(i+1)+'">';}).join("")+'</div>'
-      : '<img class="viewerImage" src="'+url+'" alt="">')
+    ? '<div class="pageViewerWrap"><img id="pageViewerImage" class="viewerImage" src="'+url+'" alt=""></div>'
     : type==="manga"
-      ? '<div class="mangaViewer">'+urls.map(function(_,i){return '<img class="mangaPage" src="'+esc(mediaUrl(p,i))+'" alt="漫画 '+(i+1)+' ページ">';}).join("")+'</div>'
-    : type==="video"
-      ? '<video class="viewerVideo" controls playsinline webkit-playsinline preload="metadata" poster="'+esc(thumbnailUrl(p))+'" src="'+url+'"></video>'
-      : type==="game"
-        ? '<iframe class="viewerFrame" id="gameFrame" src="about:blank" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
-        : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
+      ? '<div class="pageViewerWrap"><img id="pageViewerImage" class="viewerImage" src="'+url+'" alt=""></div>'
+      : type==="video"
+        ? '<video class="viewerVideo" controls playsinline webkit-playsinline preload="metadata" poster="'+esc(thumbnailUrl(p))+'" src="'+url+'"></video>'
+        : type==="game"
+          ? '<iframe class="viewerFrame" id="gameFrame" src="about:blank" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
+          : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
+  var pageControls=(type==="image"||type==="manga")&&urls.length>1
+    ? '<div class="pageControls"><button type="button" id="pagePrev">‹ 前へ</button><span id="pageIndicator">1 / '+urls.length+'</span><button type="button" id="pageNext">次へ ›</button></div>'
+    : '';
 
   var related=posts.filter(function(x){return String(x.id)!==String(id);}).slice(0,8);
   var relatedHtml=related.length?related.map(function(x){
@@ -194,6 +197,19 @@ async function openWork(id,type){
     '</div>';
 
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
+  function updateViewerPage(){
+    if(!(type==="image"||type==="manga")||!viewerPageUrls.length)return;
+    var img=$("pageViewerImage");if(img)img.src=mediaUrl(p,viewerPageIndex);
+    var ind=$("pageIndicator");if(ind)ind.textContent=(viewerPageIndex+1)+" / "+viewerPageUrls.length;
+    var prev=$("pagePrev"),next=$("pageNext");
+    if(prev)prev.disabled=viewerPageIndex<=0;if(next)next.disabled=viewerPageIndex>=viewerPageUrls.length-1;
+  }
+  if((type==="image"||type==="manga")&&urls.length>1){
+    updateViewerPage();
+    $("pagePrev").addEventListener("click",function(){if(viewerPageIndex>0){viewerPageIndex--;updateViewerPage();}});
+    $("pageNext").addEventListener("click",function(){if(viewerPageIndex<viewerPageUrls.length-1){viewerPageIndex++;updateViewerPage();}});
+  }
+
   if(type==="video"){
     var vv=body.querySelector(".viewerVideo");
     if(vv){
@@ -386,6 +402,8 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 
   $("viewerClose").addEventListener("click",closeWork);
+  $("viewerBack").addEventListener("click",closeWork);
+  $("viewerFullscreen").addEventListener("click",function(){var target=$("viewerPanel")||$("viewerModal");try{if(document.fullscreenElement){document.exitFullscreen();}else if(target.requestFullscreen){target.requestFullscreen();}else if(target.webkitRequestFullscreen){target.webkitRequestFullscreen();}}catch(e){}});
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
   loadMe().then(function(){show(me?"home":"auth");if(me)loadProfile();});
