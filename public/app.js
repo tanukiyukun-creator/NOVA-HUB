@@ -76,7 +76,7 @@ function render(){
   if(feedSort==="popular") filtered.sort(function(a,b){return Number(b.viewsCount||0)-Number(a.viewsCount||0);});
   $("posts").innerHTML=filtered.length?filtered.map(function(p){
     var preview=thumbnailUrl(p)?'<img class="postPreview" src="'+esc(thumbnailUrl(p))+'" alt="">':(p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+esc(mediaUrl(p))+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>");
-    return '<article class="card postCard">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">'+(avatarUrl(p)?'<img class="avatarMini" src="'+esc(avatarUrl(p))+'" alt="">':"👤")+' @'+esc(p.author)+'</div><div class="statsLine">👁 '+Number(p.viewsCount||0)+'　👍 '+Number(p.likes||0)+'　👎 '+Number(p.dislikes||0)+'</div><button type="button" class="openWork" data-open-id="'+esc(p.id)+'" data-open-type="'+esc(p.type)+'">作品を開く</button></article>';
+    return '<article class="card postCard" role="button" tabindex="0" data-open-id="'+esc(p.id)+'" data-open-type="'+esc(p.type)+'">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">'+(avatarUrl(p)?'<img class="avatarMini" src="'+esc(avatarUrl(p))+'" alt="">':"👤")+' @'+esc(p.author)+'</div><div class="statsLine">👁 '+Number(p.viewsCount||0)+'　👍 '+Number(p.likes||0)+'　👎 '+Number(p.dislikes||0)+'</div></article>';
   }).join(""):"<div class='card'>まだ作品がありません。</div>";
 }
 
@@ -322,7 +322,15 @@ document.addEventListener("DOMContentLoaded",function(){
   $("authToggle").addEventListener("click",toggleAuth);
   $("postSubmit").addEventListener("click",function(e){e.preventDefault();post();});
   $("q").addEventListener("input",render);
-  $("posts").addEventListener("click",function(e){var b=e.target.closest(".openWork");if(b)openWork(b.getAttribute("data-open-id"),b.getAttribute("data-open-type"));});
+  $("posts").addEventListener("click",function(e){
+    var b=e.target.closest(".postCard");
+    if(b)openWork(b.getAttribute("data-open-id"),b.getAttribute("data-open-type"));
+  });
+  $("posts").addEventListener("keydown",function(e){
+    if(e.key!=="Enter"&&e.key!==" ")return;
+    var b=e.target.closest(".postCard");
+    if(b){e.preventDefault();openWork(b.getAttribute("data-open-id"),b.getAttribute("data-open-type"));}
+  });
 
   $("viewerClose").addEventListener("click",closeWork);
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
