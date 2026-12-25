@@ -211,6 +211,19 @@ app.get("/api/posts",login,async(req,res)=>{
   } else ps.forEach(p=>{p.likes=0;p.dislikes=0;p.myReaction=null;p.saved=false;});
   res.json({posts:ps});
 });
+app.delete("/api/posts/:id",login,async(req,res)=>{
+  if(useDB){
+    const r=await pool.query("DELETE FROM posts WHERE id=$1 AND author_id=$2 RETURNING id",[req.params.id,req.session.uid]);
+    if(!r.rowCount)return res.status(404).json({error:"自分の作品が見つかりません"});
+  }else{
+    const before=posts.length;
+    posts=posts.filter(function(x){return !(String(x.id)===String(req.params.id)&&String(x.authorId)===String(req.session.uid));});
+    if(posts.length===before)return res.status(404).json({error:"自分の作品が見つかりません"});
+    save("posts.json",posts);
+  }
+  res.json({ok:true});
+});
+
 app.get("/api/posts/:id/comments",login,async(req,res)=>{
   if(!useDB)return res.json({comments:[]});
   const p=(await getPosts()).find(x=>x.id===req.params.id);
