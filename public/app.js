@@ -373,7 +373,7 @@ document.addEventListener("DOMContentLoaded",function(){
   $("authSubmit").addEventListener("click",doAuth);
   $("authToggle").addEventListener("click",toggleAuth);
   $("postSubmit").addEventListener("click",function(e){e.preventDefault();post();});
-  $("file").multiple=false;
+  $("file").multiple=($("type").value==="image"||$("type").value==="manga");
   $("q").addEventListener("input",render);
   $("posts").addEventListener("click",function(e){
     var b=e.target.closest(".postCard");
