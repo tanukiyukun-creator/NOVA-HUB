@@ -178,7 +178,7 @@ async function openWork(id,type){
   body.innerHTML=
     '<div class="youtubeViewerLayout">'+
       '<div class="viewerMain">'+
-        '<div class="viewerMedia" id="viewerMedia">'+media+pageControls+'</div>'+galleryThumbs'+
+        '<div class="viewerMedia" id="viewerMedia">'+media+pageControls+'</div>'+galleryThumbs+
         '<h1 class="viewerWorkTitle">'+esc(p.title)+'</h1>'+
         '<div class="viewerChannelRow">'+
           (avatarUrl(p)?'<img class="viewerAvatar" src="'+esc(avatarUrl(p))+'" alt="">':'<span class="viewerAvatar viewerAvatarFallback">👤</span>')+
