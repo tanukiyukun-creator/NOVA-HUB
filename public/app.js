@@ -101,7 +101,7 @@ function render(){
   if(feedSort==="new") filtered.sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
   if(feedSort==="popular") filtered.sort(function(a,b){return Number(b.viewsCount||0)-Number(a.viewsCount||0);});
   $("posts").innerHTML=filtered.length?filtered.map(function(p){
-    var preview=thumbnailUrl(p)?'<img class="postPreview" src="'+esc(thumbnailUrl(p))+'" alt="">':(p.fileUrl&&p.type==="image"?'<img class="postPreview" src="'+esc(mediaUrl(p))+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>");
+    var preview=thumbnailUrl(p)?'<img class="postPreview" src="'+esc(thumbnailUrl(p))+'" alt="">':(fileUrls(p).length&&p.type==="image"?'<img class="postPreview" src="'+esc(mediaUrl(p,0))+'" alt="">':'<div class="thumb">'+(icons[p.type]||"📁")+"</div>");
     return '<article class="card postCard" role="button" tabindex="0" data-open-id="'+esc(p.id)+'" data-open-type="'+esc(p.type)+'">'+preview+'<div class="tag">'+esc(p.type)+'</div><h3>'+esc(p.title)+'</h3><p>'+esc(p.description||"")+'</p><div class="meta">'+(avatarUrl(p)?'<img class="avatarMini" src="'+esc(avatarUrl(p))+'" alt="">':"👤")+' @'+esc(p.author)+'</div><div class="statsLine">👁 '+Number(p.viewsCount||0)+'　👍 '+Number(p.likes||0)+'　👎 '+Number(p.dislikes||0)+'</div></article>';
   }).join(""):"<div class='card'>まだ作品がありません。</div>";
 }
@@ -120,14 +120,18 @@ function cloudinaryMediaUrl(p){
   }
   return s;
 }
-function mediaUrl(p){
-  // 作品本体は必ずNOVA HUBのプロキシを通す。
-  // CloudinaryのURLを直接開くと、動画・PDF・一部画像がiPad/Safariで
-  // 表示ではなくダウンロード扱いになることがあるため。
-  return "/api/posts/"+encodeURIComponent(p.id)+"/file";
+function fileUrls(p){
+  if(Array.isArray(p.fileUrls)&&p.fileUrls.length)return p.fileUrls;
+  if(typeof p.fileUrls==="string"){
+    try{var a=JSON.parse(p.fileUrls);if(Array.isArray(a)&&a.length)return a;}catch(e){}
+  }
+  return p.fileUrl?[p.fileUrl]:[];
+}
+function mediaUrl(p,index){
+  return "/api/posts/"+encodeURIComponent(p.id)+"/file"+(Number(index||0)>0?"?page="+Number(index):"");
 }
 function thumbnailUrl(p){
-  return p.thumbnailUrl ? "/api/posts/"+encodeURIComponent(p.id)+"/thumbnail" : (p.fileUrl&&p.type==="image" ? mediaUrl(p) : "");
+  return p.thumbnailUrl ? "/api/posts/"+encodeURIComponent(p.id)+"/thumbnail" : (fileUrls(p).length&&p.type==="image" ? mediaUrl(p,0) : "");
 }
 function avatarUrl(p){
   return p.avatarUrl ? "/api/profile/"+encodeURIComponent(p.author)+"/avatar" : "";
@@ -143,9 +147,14 @@ async function openWork(id,type){
   var modal=$("viewerModal"),title=$("viewerTitle"),body=$("viewerBody");
   var p=posts.find(function(x){return String(x.id)===String(id);}); if(!p)return;
   title.textContent=p.title;
-  var url=mediaUrl(p);
+  var urls=fileUrls(p);
+  var url=mediaUrl(p,0);
   var media=type==="image"
-    ? '<img class="viewerImage" src="'+url+'" alt="">'
+    ? (urls.length>1
+      ? '<div class="multiImageViewer">'+urls.map(function(_,i){return '<img class="viewerImage multiPage" src="'+esc(mediaUrl(p,i))+'" alt="画像 '+(i+1)+'">';}).join("")+'</div>'
+      : '<img class="viewerImage" src="'+url+'" alt="">')
+    : type==="manga"
+      ? '<div class="mangaViewer">'+urls.map(function(_,i){return '<img class="mangaPage" src="'+esc(mediaUrl(p,i))+'" alt="漫画 '+(i+1)+' ページ">';}).join("")+'</div>'
     : type==="video"
       ? '<video class="viewerVideo" controls playsinline webkit-playsinline preload="metadata" poster="'+esc(thumbnailUrl(p))+'" src="'+url+'"></video>'
       : type==="game"
@@ -257,8 +266,11 @@ function closeWork(){
   document.body.classList.remove("viewerOpen");
 }
 function updateFileName(){
-  var input=$("file"),name=$("fileName");
-  name.textContent=input.files&&input.files[0]?"✓ "+input.files[0].name:"＋ ファイルを選択";
+  var input=$("file"),name=$("fileName"),hint=$("fileHint");
+  var files=input.files?Array.from(input.files):[];
+  if(!files.length){name.textContent="＋ ファイルを選択";if(hint)hint.textContent="作品ファイルをアップロード";return;}
+  name.textContent=files.length===1?"✓ "+files[0].name:"✓ "+files.length+"個のファイルを選択";
+  if(hint)hint.textContent=files.length>1?"選択した順番で表示されます":"作品ファイルをアップロード";
 }
 
 async function post(){
@@ -267,13 +279,15 @@ async function post(){
 
   var title=$("title").value.trim();
   var type=$("type").value;
-  var file=$("file").files[0];
+  var selectedFiles=Array.from($("file").files||[]);
+  var file=selectedFiles[0];
 
   if(!title){msg.textContent="作品タイトルを入力してください";$("title").focus();return;}
   if(!file){msg.textContent="公開する作品ファイルを選択してください";return;}
 
   var fd=new FormData();
-  fd.append("title",title);fd.append("type",type);fd.append("description",$("desc").value);fd.append("file",file);
+  fd.append("title",title);fd.append("type",type);fd.append("description",$("desc").value);
+  selectedFiles.forEach(function(f){fd.append("file",f);});
   fd.append("commentsEnabled",$("commentsEnabled").checked?"true":"false");
   var thumb=$("thumbnail").files[0];
   if(thumb&&!(type==="video"&&$("thumbCanvas").dataset.ready==="1"))fd.append("thumbnail",thumb);
@@ -354,11 +368,12 @@ document.addEventListener("DOMContentLoaded",function(){
   });
   $("thumbnail").addEventListener("change",function(){var f=$("thumbnail").files[0];$("thumbnailName").textContent=f?"✓ "+f.name:"＋ サムネイル画像を選択";});
   $("file").addEventListener("change",function(){updateFileName();var f=$("file").files[0];if(f&&$("type").value==="video"){var u=URL.createObjectURL(f);$("thumbVideo").src=u;$("videoThumbBox").classList.remove("hidden");}});
-  $("type").addEventListener("change",function(){var f=$("file").files[0];if($("type").value==="video"&&f){$("thumbVideo").src=URL.createObjectURL(f);$("videoThumbBox").classList.remove("hidden");}else $("videoThumbBox").classList.add("hidden");});
+  $("type").addEventListener("change",function(){var input=$("file");var multi=$("type").value==="image"||$("type").value==="manga";input.multiple=multi;var hint=$("fileHint");if(hint)hint.textContent=multi?"複数選択できます。選択した順番で表示されます":"作品ファイルをアップロード";var f=$("file").files[0];if($("type").value==="video"&&f){$("thumbVideo").src=URL.createObjectURL(f);$("videoThumbBox").classList.remove("hidden");}else $("videoThumbBox").classList.add("hidden");});
   $("captureThumb").addEventListener("click",function(){var v=$("thumbVideo"),c=$("thumbCanvas");if(!v.videoWidth)return; c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);c.dataset.ready="1";$("thumbStatus").textContent="✓ 現在の場面をサムネイルに設定しました";});
   $("authSubmit").addEventListener("click",doAuth);
   $("authToggle").addEventListener("click",toggleAuth);
   $("postSubmit").addEventListener("click",function(e){e.preventDefault();post();});
+  $("file").multiple=false;
   $("q").addEventListener("input",render);
   $("posts").addEventListener("click",function(e){
     var b=e.target.closest(".postCard");
