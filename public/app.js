@@ -201,6 +201,16 @@ async function openWork(id,type){
     '</div>';
 
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
+  var fullscreenButton=$("viewerFullscreen");
+  if(fullscreenButton)fullscreenButton.addEventListener("click",function(e){
+    e.preventDefault();e.stopPropagation();
+    var target=$("viewerMedia");if(!target)return;
+    try{
+      if(document.fullscreenElement){document.exitFullscreen();}
+      else if(target.requestFullscreen){target.requestFullscreen();}
+      else if(target.webkitRequestFullscreen){target.webkitRequestFullscreen();}
+    }catch(err){console.error(err);}
+  });
   function updateViewerPage(){
     if(!(type==="image"||type==="manga")||!viewerPageUrls.length)return;
     var img=$("pageViewerImage");if(img)img.src=mediaUrl(p,viewerPageIndex);
@@ -426,7 +436,7 @@ document.addEventListener("DOMContentLoaded",function(){
 
   $("viewerClose").addEventListener("click",closeWork);
   $("viewerBack").addEventListener("click",closeWork);
-  $("viewerFullscreen").addEventListener("click",function(){var target=$("viewerMedia");if(!target)return;try{if(document.fullscreenElement){document.exitFullscreen();}else if(target.requestFullscreen){target.requestFullscreen();}else if(target.webkitRequestFullscreen){target.webkitRequestFullscreen();}}catch(e){}});
+  
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
   loadMe().then(function(){show(me?"home":"auth");if(me)loadProfile();});
