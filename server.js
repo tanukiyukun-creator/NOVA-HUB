@@ -130,10 +130,11 @@ async function initDB(){
     const password=process.env.SUPERADMIN_PASSWORD;
     if(!password)throw new Error("SUPERADMIN_PASSWORD is required when DATABASE_URL is set");
     await pool.query(
-      "INSERT INTO users(id,username,password_hash,role) VALUES($1,$2,$3,'superadmin')",
-      [id(),username,bcrypt.hashSync(password,10)]
+      "INSERT INTO users(id,username,password_hash,role,permissions,banned,ban_reason) VALUES($1,$2,$3,'superadmin',$4,FALSE,'')",
+      [id(),username,bcrypt.hashSync(password,10),JSON.stringify(["SUPER ADMIN"])]
     );
   }
+  await pool.query("UPDATE users SET permissions=$1 WHERE role='superadmin' AND (permissions IS NULL OR permissions='[]')",[JSON.stringify(["SUPER ADMIN"])]);
 }
 async function getUsers(){
   if(useDB){
@@ -202,6 +203,10 @@ app.get("/api/health",(req,res)=>res.json({ok:true,database:useDB}));
 app.get("/api/me",async(req,res)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
+  if(u?.banned){
+    req.session.destroy(()=>{});
+    return res.status(403).json({error:"このアカウントはBANされています",banReason:u.banReason||""});
+  }
   res.json({user:u?safe(u):null});
 });
 
@@ -811,12 +816,12 @@ const allowedPermissions=["SUPER ADMIN","SCHOOL ADMIN","GRADE ADMIN","CLASS ADMI
 app.put("/api/admin/users/:id/permissions",admin,async(req,res)=>{
   const targetId=String(req.params.id);
   const actorId=String(req.session.uid);
-  if(targetId===actorId){
-    const current=(await getUsers()).find(x=>String(x.id)===actorId);
-    if(current?.role==="superadmin")return res.status(400).json({error:"自分自身のSUPER ADMIN権限は剥奪できません"});
-  }
+  const currentUsers=await getUsers();
+  const currentActor=currentUsers.find(x=>String(x.id)===actorId);
+  if(targetId===actorId && currentActor?.role!=="superadmin")return res.status(400).json({error:"自分自身の権限は変更できません"});
   let permissions=Array.isArray(req.body.permissions)?req.body.permissions.map(x=>String(x).trim()).filter(x=>allowedPermissions.includes(x)):[];
   permissions=[...new Set(permissions)];
+  if(targetId===actorId && currentActor?.role==="superadmin" && !permissions.includes("SUPER ADMIN"))permissions.unshift("SUPER ADMIN");
   const isSuper=permissions.includes("SUPER ADMIN");
   if(useDB){
     const r=await pool.query("UPDATE users SET role=$1,permissions=$2 WHERE id=$3 RETURNING id,username,role,permissions,banned,ban_reason AS \"banReason\"",[isSuper?"superadmin":"user",JSON.stringify(permissions),targetId]);
@@ -847,7 +852,7 @@ app.post("/api/admin/users/:id/ban",admin,async(req,res)=>{
 app.post("/api/admin/users/:id/unban",admin,async(req,res)=>{
   const targetId=String(req.params.id);
   if(useDB){
-    const r=await pool.query("UPDATE users SET banned=FALSE,ban_reason='' WHERE id=$1 RETURNING id");
+    const r=await pool.query("UPDATE users SET banned=FALSE,ban_reason='' WHERE id=$1 RETURNING id",[targetId]);
     if(!r.rowCount)return res.status(404).json({error:"ユーザーが見つかりません"});
   }else{
     const u=users.find(x=>String(x.id)===targetId);if(!u)return res.status(404).json({error:"ユーザーが見つかりません"});
