@@ -90,6 +90,8 @@ async function initDB(){
     CREATE TABLE IF NOT EXISTS playlists(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,is_public BOOLEAN NOT NULL DEFAULT FALSE,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE TABLE IF NOT EXISTS playlist_items(playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,position INTEGER NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(playlist_id,post_id));
     CREATE TABLE IF NOT EXISTS not_interested(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,PRIMARY KEY(user_id,post_id));
+    CREATE TABLE IF NOT EXISTS post_view_events(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,viewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+    CREATE INDEX IF NOT EXISTS idx_post_view_events_lookup ON post_view_events(user_id,post_id,viewed_at DESC);
 
     CREATE TABLE IF NOT EXISTS user_sessions(
       sid VARCHAR NOT NULL PRIMARY KEY,
@@ -356,8 +358,18 @@ app.get("/api/saved",login,async(req,res)=>{
   res.json({posts:r.rows});
 });
 app.post("/api/posts/:id/view",login,async(req,res)=>{
-  if(useDB)await pool.query("UPDATE posts SET views_count=views_count+1 WHERE id=$1",[req.params.id]);
-  res.json({ok:true});
+  if(!useDB)return res.json({ok:true,count:0,counted:false});
+  const postId=req.params.id;
+  const exists=await pool.query("SELECT 1 FROM posts WHERE id=$1",[postId]);
+  if(!exists.rowCount)return res.status(404).json({error:"作品が見つかりません"});
+  const recent=await pool.query("SELECT 1 FROM post_view_events WHERE user_id=$1 AND post_id=$2 AND viewed_at>NOW()-INTERVAL '30 minutes' LIMIT 1",[req.session.uid,postId]);
+  if(recent.rowCount){
+    const r=await pool.query("SELECT views_count AS count FROM posts WHERE id=$1",[postId]);
+    return res.json({ok:true,count:Number(r.rows[0]?.count||0),counted:false});
+  }
+  await pool.query("INSERT INTO post_view_events(user_id,post_id) VALUES($1,$2)",[req.session.uid,postId]);
+  const r=await pool.query("UPDATE posts SET views_count=views_count+1 WHERE id=$1 RETURNING views_count AS count",[postId]);
+  res.json({ok:true,count:Number(r.rows[0]?.count||0),counted:true});
 });
 app.get("/api/profile/:username",login,async(req,res)=>{
   const u=(await getUsers()).find(x=>x.username.toLowerCase()===String(req.params.username).toLowerCase());
