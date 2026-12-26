@@ -515,6 +515,7 @@ app.post("/api/live/end",login,async(req,res)=>{
   if(!useDB)return res.json({ok:true});
   await pool.query("UPDATE posts SET live_room=NULL,description=description||'\n\n【配信終了】' WHERE live_room=$1 AND author_id=$2",[req.body.room,req.session.uid]);res.json({ok:true});
 });
+app.get("/api/live",login,async(req,res)=>{if(!useDB)return res.json({lives:[]});const active=[];for(const [room,peers] of liveRooms.entries()){let host=false;for(const ws of peers){if(ws.role==="host"&&ws.readyState===WebSocket.OPEN){host=true;break;}}if(!host)continue;const r=await pool.query("SELECT id,title,author,live_room AS \"room\",description,views_count AS \"viewsCount\" FROM posts WHERE live_room=$1 LIMIT 1",[room]);if(r.rowCount)active.push({...r.rows[0],viewers:Math.max(0,peers.size-1)});}res.json({lives:active});});
 app.get("/api/live/:room",login,async(req,res)=>{
   if(!useDB)return res.status(404).json({error:"ライブがありません"});
   const r=await pool.query("SELECT id,title,author,live_room AS \"room\",description,views_count AS \"viewsCount\" FROM posts WHERE live_room=$1",[req.params.room]);
