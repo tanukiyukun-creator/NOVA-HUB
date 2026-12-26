@@ -50,6 +50,9 @@ async function initDB(){
       username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'user',
+      permissions TEXT NOT NULL DEFAULT '[]',
+      banned BOOLEAN NOT NULL DEFAULT FALSE,
+      ban_reason TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE TABLE IF NOT EXISTS posts(
@@ -66,6 +69,9 @@ async function initDB(){
       html_content TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS ban_reason TEXT NOT NULL DEFAULT '';
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS thumbnail_url TEXT;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS html_content TEXT;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT TRUE;
@@ -131,7 +137,7 @@ async function initDB(){
 }
 async function getUsers(){
   if(useDB){
-    const r=await pool.query("SELECT id,username,password_hash AS \"passwordHash\",role FROM users ORDER BY created_at");
+    const r=await pool.query("SELECT id,username,password_hash AS \"passwordHash\",role,permissions,banned,ban_reason AS \"banReason\" FROM users ORDER BY created_at");
     return r.rows;
   }
   return users;
@@ -143,7 +149,7 @@ async function getPosts(){
   }
   return [...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
-const safe=u=>({id:u.id,username:u.username,role:u.role});
+const safe=u=>({id:u.id,username:u.username,role:u.role,permissions:(()=>{try{const a=JSON.parse(u.permissions||"[]");return Array.isArray(a)?a:[]}catch(e){return []}})(),banned:!!u.banned,banReason:u.banReason||""});
 const storage=multer.diskStorage({
   destination:(req,file,cb)=>cb(null,uploads),
   filename:(req,file,cb)=>{
@@ -176,7 +182,12 @@ app.use(express.static(path.join(__dirname,"public"),{
 const login=async(req,res,next)=>{
   if(!req.session.uid)return res.status(401).json({error:"ログインが必要です"});
   const us=await getUsers();
-  if(!us.some(u=>u.id===req.session.uid)){req.session.destroy(()=>{});return res.status(401).json({error:"セッションが無効です。再ログインしてください"});}
+  const u=us.find(x=>x.id===req.session.uid);
+  if(!u){req.session.destroy(()=>{});return res.status(401).json({error:"セッションが無効です。再ログインしてください"});}
+  if(u.banned){
+    req.session.destroy(()=>{});
+    return res.status(403).json({error:"このアカウントはBANされています",banReason:u.banReason||""});
+  }
   next();
 };
 const admin=async(req,res,next)=>{
@@ -200,8 +211,8 @@ app.post("/api/register",async(req,res)=>{
   if(username.length<2||username.length>24||password.length<6)return res.status(400).json({error:"ユーザー名は2〜24文字、パスワードは6文字以上"});
   const us=await getUsers();
   if(us.some(u=>u.username.toLowerCase()===username.toLowerCase()))return res.status(409).json({error:"そのユーザー名は使用されています"});
-  const u={id:id(),username,passwordHash:bcrypt.hashSync(password,10),role:"user"};
-  if(useDB)await pool.query("INSERT INTO users(id,username,password_hash,role) VALUES($1,$2,$3,$4)",[u.id,u.username,u.passwordHash,u.role]);
+  const u={id:id(),username,passwordHash:bcrypt.hashSync(password,10),role:"user",permissions:"[]",banned:false,banReason:""};
+  if(useDB)await pool.query("INSERT INTO users(id,username,password_hash,role,permissions,banned,ban_reason) VALUES($1,$2,$3,$4,$5,$6,$7)",[u.id,u.username,u.passwordHash,u.role,u.permissions,u.banned,u.banReason]);
   else{users.push(u);save("users.json",users)}
   req.session.uid=u.id;
   res.json({user:safe(u)});
@@ -213,6 +224,7 @@ app.post("/api/login",async(req,res)=>{
   const us=await getUsers();
   const u=us.find(x=>x.username.toLowerCase()===username.toLowerCase());
   if(!u||!bcrypt.compareSync(password,u.passwordHash))return res.status(401).json({error:"ログイン情報が違います"});
+  if(u.banned)return res.status(403).json({error:"このアカウントはBANされています",banReason:u.banReason||""});
   req.session.uid=u.id;
   res.json({user:safe(u)});
 });
@@ -794,6 +806,55 @@ app.get("/api/admin/stats",admin,async(req,res)=>{
   res.json({users:u.length,posts:p.length,manga:p.filter(x=>x.type==="manga").length,games:p.filter(x=>x.type==="game").length,videos:p.filter(x=>x.type==="video").length,images:p.filter(x=>x.type==="image").length});
 });
 app.get("/api/admin/users",admin,async(req,res)=>res.json({users:(await getUsers()).map(safe)}));
+
+const allowedPermissions=["SUPER ADMIN","SCHOOL ADMIN","GRADE ADMIN","CLASS ADMIN"];
+app.put("/api/admin/users/:id/permissions",admin,async(req,res)=>{
+  const targetId=String(req.params.id);
+  const actorId=String(req.session.uid);
+  if(targetId===actorId){
+    const current=(await getUsers()).find(x=>String(x.id)===actorId);
+    if(current?.role==="superadmin")return res.status(400).json({error:"自分自身のSUPER ADMIN権限は剥奪できません"});
+  }
+  let permissions=Array.isArray(req.body.permissions)?req.body.permissions.map(x=>String(x).trim()).filter(x=>allowedPermissions.includes(x)):[];
+  permissions=[...new Set(permissions)];
+  const isSuper=permissions.includes("SUPER ADMIN");
+  if(useDB){
+    const r=await pool.query("UPDATE users SET role=$1,permissions=$2 WHERE id=$3 RETURNING id,username,role,permissions,banned,ban_reason AS \"banReason\"",[isSuper?"superadmin":"user",JSON.stringify(permissions),targetId]);
+    if(!r.rowCount)return res.status(404).json({error:"ユーザーが見つかりません"});
+    return res.json({user:safe(r.rows[0])});
+  }
+  const u=users.find(x=>String(x.id)===targetId);
+  if(!u)return res.status(404).json({error:"ユーザーが見つかりません"});
+  u.role=isSuper?"superadmin":"user";u.permissions=JSON.stringify(permissions);u.banned=!!u.banned;u.banReason=u.banReason||"";save("users.json",users);
+  res.json({user:safe(u)});
+});
+
+app.post("/api/admin/users/:id/ban",admin,async(req,res)=>{
+  const targetId=String(req.params.id),actorId=String(req.session.uid);
+  if(targetId===actorId)return res.status(400).json({error:"自分自身はBANできません"});
+  const reason=String(req.body.reason||"").trim().slice(0,500);
+  if(useDB){
+    const target=(await pool.query("SELECT id,role FROM users WHERE id=$1",[targetId])).rows[0];
+    if(!target)return res.status(404).json({error:"ユーザーが見つかりません"});
+    await pool.query("UPDATE users SET banned=TRUE,ban_reason=$1 WHERE id=$2",[reason,targetId]);
+  }else{
+    const u=users.find(x=>String(x.id)===targetId);if(!u)return res.status(404).json({error:"ユーザーが見つかりません"});
+    u.banned=true;u.banReason=reason;save("users.json",users);
+  }
+  res.json({ok:true});
+});
+
+app.post("/api/admin/users/:id/unban",admin,async(req,res)=>{
+  const targetId=String(req.params.id);
+  if(useDB){
+    const r=await pool.query("UPDATE users SET banned=FALSE,ban_reason='' WHERE id=$1 RETURNING id");
+    if(!r.rowCount)return res.status(404).json({error:"ユーザーが見つかりません"});
+  }else{
+    const u=users.find(x=>String(x.id)===targetId);if(!u)return res.status(404).json({error:"ユーザーが見つかりません"});
+    u.banned=false;u.banReason="";save("users.json",users);
+  }
+  res.json({ok:true});
+});
 app.delete("/api/admin/posts/:id",admin,async(req,res)=>{
   if(useDB){
     const r=await pool.query("DELETE FROM posts WHERE id=$1 RETURNING file_url",[req.params.id]);
