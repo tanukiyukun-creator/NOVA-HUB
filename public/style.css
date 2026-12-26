@@ -288,3 +288,28 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .commentForm input{display:block!important;width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important;margin:0!important}
 .commentForm button{width:auto!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;white-space:nowrap!important;margin:0!important}
 @media(max-width:430px){.commentForm{grid-template-columns:minmax(0,1fr) 58px!important;gap:6px!important}.commentForm button{padding-left:8px!important;padding-right:8px!important}}
+
+/* Viewer content must grow with comments instead of overflowing the panel */
+.viewerModal .viewerPanel{
+  height:auto!important;
+  min-height:100%!important;
+}
+.viewerModal .viewerBody{
+  min-height:0!important;
+  height:auto!important;
+  overflow:visible!important;
+}
+.viewerModal .youtubeViewerLayout{
+  min-width:0!important;
+  width:100%!important;
+}
+.viewerModal .viewerMain{
+  min-width:0!important;
+  width:100%!important;
+}
+.viewerModal .youtubeComments{
+  min-width:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+}
