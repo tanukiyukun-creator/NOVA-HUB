@@ -543,14 +543,31 @@ async function featureOpen(kind){
     try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
     $("communitySend").onclick=async function(){var opts=[$("poll1").value,$("poll2").value].filter(Boolean);await api("/api/community",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("communityBody").value,options:opts})});featureOpen("community")}
   }else if(kind==="live"){
-    feature("ライブ配信",'<div class="liveStudio"><p class="muted">ブラウザのカメラ・マイクを使って配信できます。公開範囲と周囲の人への配慮を確認してから開始してください。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video></div>');
+    feature("ライブ配信",'<div class="liveStudio"><p class="muted">カメラ配信または端末画面の共有でライブ配信できます。画面共有を選ぶと、iPad・スマホ・PCの画面そのものを配信します。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video></div>');
     $("liveStart").onclick=startLive;
+    $("liveCameraMode").onclick=function(){
+      liveCaptureMode="camera";
+      $("liveCameraMode").classList.add("active");
+      $("liveScreenMode").classList.remove("active");
+    };
+    $("liveScreenMode").onclick=function(){
+      liveCaptureMode="screen";
+      $("liveScreenMode").classList.add("active");
+      $("liveCameraMode").classList.remove("active");
+    };
   }
 }
+let liveCaptureMode="camera";
 async function startLive(){
   var msg=$("liveMsg"),title=$("liveTitle").value.trim()||"NOVA HUB ライブ";
   try{
-    var stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    var stream;
+    if(liveCaptureMode==="screen"){
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia) throw new Error("このブラウザでは画面共有に対応していません");
+      stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+    }else{
+      stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    }
     var d=await api("/api/live/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title,description:$("liveDesc").value})});
     $("livePreview").srcObject=stream;msg.textContent="配信中…";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room));
