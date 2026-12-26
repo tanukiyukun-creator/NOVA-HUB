@@ -13,6 +13,7 @@ async function api(url,options){
 function show(id){
   if(!me && id!=="auth") id="auth";
   ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden");});
+  if(featureBox)featureBox.classList.add("hidden");
   $(id==="auth"?"authPage":id).classList.remove("hidden");
   if(id==="home") load();
   if(id==="manage") manageLoad();
