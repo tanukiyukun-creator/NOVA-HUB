@@ -1,5 +1,6 @@
 let me=null,register=false,posts=[],feedSort="recommended",currentFilter="";
 let viewerPageIndex=0,viewerPageUrls=[],viewerPageType="";
+let viewCountTimer=null,viewCountDone=false;
 
 function $(id){return document.getElementById(id);}
 
@@ -269,6 +270,19 @@ async function openWork(id,type){
     }
   }
 
+  async function countView(){
+    if(viewCountDone)return;
+    viewCountDone=true;
+    if(viewCountTimer){clearTimeout(viewCountTimer);viewCountTimer=null;}
+    try{
+      var result=await api("/api/posts/"+encodeURIComponent(id)+"/view",{method:"POST"});
+      p.viewsCount=Number(result.count||p.viewsCount||0);
+      var stats=body.querySelector(".viewerStats");
+      if(stats)stats.textContent="👁 "+p.viewsCount+" 回視聴";
+    }catch(e){
+      viewCountDone=false;
+    }
+  }
   if(type==="video"){
     var vv=body.querySelector(".viewerVideo");
     if(vv){
@@ -277,7 +291,15 @@ async function openWork(id,type){
         var code=err&&err.code?String(err.code):"unknown";
         vv.insertAdjacentHTML("afterend",'<div class="mediaError">動画を再生できませんでした。もう一度開き直してください。（エラー '+esc(code)+'）</div>');
       },{once:true});
+      vv.addEventListener("loadedmetadata",function(){
+        var threshold=Math.min(30,Math.max(5,(Number(vv.duration)||60)*0.5));
+        vv.addEventListener("timeupdate",function(){
+          if(vv.currentTime>=threshold)countView();
+        });
+      },{once:true});
     }
+  }else{
+    viewCountTimer=setTimeout(countView,2000);
   }
 
   if(type==="game"){
@@ -300,7 +322,7 @@ async function openWork(id,type){
         });
     }
   }
-  try{await api("/api/posts/"+encodeURIComponent(id)+"/view");p.viewsCount=Number(p.viewsCount||0)+1;await api("/api/posts/"+encodeURIComponent(id)+"/history",{method:"POST"});}catch(e){}
+  try{await api("/api/posts/"+encodeURIComponent(id)+"/history",{method:"POST"});}catch(e){}
   if(p.commentsEnabled!==false)loadComments(id);
 
   body.querySelectorAll("[data-react]").forEach(function(b){
@@ -357,6 +379,8 @@ async function loadComments(id){
 }
 
 function closeWork(){
+  if(viewCountTimer){clearTimeout(viewCountTimer);viewCountTimer=null;}
+  viewCountDone=false;
   $("viewerModal").classList.add("hidden");
   $("viewerBody").innerHTML="";
   document.body.classList.remove("viewerOpen");
