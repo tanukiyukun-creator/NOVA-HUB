@@ -695,18 +695,16 @@ async function featureOpen(kind){
     try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
     $("communitySend").onclick=async function(){var opts=[$("poll1").value,$("poll2").value].filter(Boolean);await api("/api/community",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("communityBody").value,options:opts})});featureOpen("community")}
   }else if(kind==="live"){
-    feature("ライブ配信",'<div class="liveStudio"><p class="muted">カメラ配信または端末画面の共有でライブ配信できます。画面共有を選ぶと、iPad・スマホ・PCの画面そのものを配信します。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video></div>');
+    feature("ライブ配信",'<div class="liveStudio"><h3>🔴 配信中のライブ</h3><div id="activeLives">読み込み中…</div><hr><p class="muted">カメラ配信または端末画面の共有でライブ配信できます。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video></div>');
     $("liveStart").onclick=startLive;
-    $("liveCameraMode").onclick=function(){
-      liveCaptureMode="camera";
-      $("liveCameraMode").classList.add("active");
-      $("liveScreenMode").classList.remove("active");
-    };
-    $("liveScreenMode").onclick=function(){
-      liveCaptureMode="screen";
-      $("liveScreenMode").classList.add("active");
-      $("liveCameraMode").classList.remove("active");
-    };
+    $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");};
+    $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");};
+    try{
+      var ld=await api("/api/live");
+      $("activeLives").innerHTML=ld.lives.length?ld.lives.map(function(x){return '<button type="button" class="featurePost" data-live-room="'+esc(x.room)+'"><b>🔴 '+esc(x.title)+'</b><small>@'+esc(x.author)+'　👥 '+Number(x.viewers||0)+'　👁 '+Number(x.viewsCount||0)+'</small></button>';}).join(""):"<p class='muted'>現在配信中のライブはありません。</p>";
+      $("activeLives").querySelectorAll("[data-live-room]").forEach(function(b){b.onclick=function(){var live=ld.lives.find(function(x){return String(x.room)===String(b.dataset.liveRoom)});if(live)openLiveViewer({id:live.id,title:live.title,author:live.author,liveRoom:live.room,description:live.description,viewsCount:live.viewsCount});};});
+    }catch(e){$("activeLives").textContent="ライブ一覧を取得できませんでした: "+e.message;}
+  }
   }
 }
 let liveCaptureMode="camera";
