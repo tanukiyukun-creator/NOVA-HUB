@@ -217,6 +217,52 @@ app.get("/api/posts",login,async(req,res)=>{
   } else ps.forEach(p=>{p.likes=0;p.dislikes=0;p.myReaction=null;p.saved=false;});
   res.json({posts:ps});
 });
+app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:20},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
+  try{
+    const us=await getUsers(),u=us.find(x=>x.id===req.session.uid),ps=await getPosts(),p=ps.find(x=>String(x.id)===String(req.params.id));
+    if(!p||String(p.authorId)!==String(u.id))return res.status(404).json({error:"自分の作品が見つかりません"});
+    const title=String(req.body.title??p.title).trim(),description=String(req.body.description??p.description??"").slice(0,2000);
+    const commentsEnabled=String(req.body.commentsEnabled??(p.commentsEnabled!==false?"true":"false"))!=="false";
+    if(!title||title.length>120)return res.status(400).json({error:"タイトルは1〜120文字で入力してください"});
+    const reqFiles=req.files?.file||[],thumbFile=req.files?.thumbnail?.[0];
+    let fileUrl=p.fileUrl||null,fileUrls=Array.isArray(p.fileUrls)&&p.fileUrls.length?p.fileUrls.slice():[],htmlContent=p.htmlContent||null;
+    if(reqFiles.length){
+      if(p.type==="game"){
+        const f=reqFiles[0],name=String(f.originalname||"").toLowerCase(),mime=String(f.mimetype||"").toLowerCase();
+        if(!(/\.(html?|xhtml)$/.test(name)||mime.includes("html")))return res.status(400).json({error:"ゲームはHTMLファイルを選択してください"});
+        htmlContent=f.buffer.toString("utf8");fileUrl=null;fileUrls=[];
+      }else if(useCloudinary){
+        fileUrls=[];
+        for(const f of reqFiles){
+          const resourceType=p.type==="video"?"video":(p.type==="image"?"image":(p.type==="manga"&&String(f.mimetype||"").toLowerCase().startsWith("image/")?"image":"raw"));
+          const uploaded=await new Promise((resolve,reject)=>{
+            const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
+            streamifier.createReadStream(f.buffer).pipe(st);
+          });
+          fileUrls.push(uploaded.secure_url);
+        }
+        fileUrl=fileUrls[0]||null;
+      }else{fileUrls=reqFiles.map(f=>"/uploads/"+f.filename);fileUrl=fileUrls[0]||null;}
+    }
+    let thumbnailUrl=p.thumbnailUrl||null;
+    if(thumbFile){
+      if(useCloudinary){
+        const tr=await new Promise((resolve,reject)=>{
+          const st=cloudinary.uploader.upload_stream({folder:"nova-hub/thumbnails",resource_type:"image"},(err,result)=>err?reject(err):resolve(result));
+          streamifier.createReadStream(thumbFile.buffer).pipe(st);
+        });
+        thumbnailUrl=tr.secure_url;
+      }else thumbnailUrl="/uploads/"+thumbFile.filename;
+    }
+    if(useDB)await pool.query("UPDATE posts SET title=$1,description=$2,comments_enabled=$3,file_url=$4,file_urls=$5,thumbnail_url=$6,html_content=$7 WHERE id=$8 AND author_id=$9",[title,description,commentsEnabled,fileUrl,JSON.stringify(fileUrls),thumbnailUrl,htmlContent,p.id,u.id]);
+    else{
+      const target=posts.find(x=>String(x.id)===String(p.id));
+      if(!target)return res.status(404).json({error:"作品が見つかりません"});
+      Object.assign(target,{title,description,commentsEnabled,fileUrl,fileUrls,thumbnailUrl,htmlContent});save("posts.json",posts);
+    }
+    res.json({ok:true});
+  }catch(e){console.error("post edit error:",e);res.status(500).json({error:"作品を更新できませんでした"});}
+});
 app.delete("/api/posts/:id",login,async(req,res)=>{
   if(useDB){
     const r=await pool.query("DELETE FROM posts WHERE id=$1 AND author_id=$2 RETURNING id",[req.params.id,req.session.uid]);
