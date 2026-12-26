@@ -222,7 +222,7 @@ async function openWork(id,type){
       '<aside class="viewerRelated"><h2>おすすめ</h2>'+relatedHtml+'</aside>'+
     '</div>';
 
-  modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
+  modal.classList.remove("hidden");modal.scrollTop=0;document.body.classList.add("viewerOpen");
   var fullscreenButton=$("viewerFullscreen");
   if(fullscreenButton)fullscreenButton.addEventListener("click",function(e){
     e.preventDefault();e.stopPropagation();
