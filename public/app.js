@@ -169,7 +169,7 @@ async function openWork(id,type){
   var modal=$("viewerModal"),title=$("viewerTitle"),body=$("viewerBody");
   var p=posts.find(function(x){return String(x.id)===String(id);}); if(!p)return;
   if(p.liveRoom){openLiveViewer(p);return;}
-  title.textContent=p.title;
+  if(title)title.textContent=p.title;
   var urls=fileUrls(p);
   var url=mediaUrl(p,0);
   viewerPageIndex=0;viewerPageUrls=urls.slice();viewerPageType=type;
