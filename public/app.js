@@ -120,7 +120,7 @@ async function load(){
 function render(){
   var q=($("q").value||"").toLowerCase(),f=currentFilter;
   var icons={manga:"📖",game:"🎮",video:"🎬",image:"🖼️"};
-  var filtered=posts.filter(function(p){\n    var isShort=!!p.isShort&&p.type==="video";\n    var categoryMatch=f==="short" ? isShort : (!isShort && (!f||p.type===f));\n    return categoryMatch&&((p.title+" "+p.description+" "+p.author).toLowerCase().indexOf(q)>=0);\n  });
+  var filtered=posts.filter(function(p){\n    var isShort=!!p.isShort;\n    var categoryMatch=f==="short" ? isShort : (!isShort && (!f||p.type===f));\n    return categoryMatch&&((p.title+" "+p.description+" "+p.author).toLowerCase().indexOf(q)>=0);\n  });
   if(feedSort==="new") filtered.sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
   if(feedSort==="popular") filtered.sort(function(a,b){return Number(b.viewsCount||0)-Number(a.viewsCount||0);});
   $("posts").innerHTML=filtered.length?filtered.map(function(p){
