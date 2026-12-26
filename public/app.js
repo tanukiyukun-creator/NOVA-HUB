@@ -338,68 +338,6 @@ async function loadComments(id){
   try{var d=await api("/api/posts/"+encodeURIComponent(id)+"/comments");box.innerHTML=d.comments.length?d.comments.map(function(x){return '<div class="comment"><b>@'+esc(x.username)+'</b><p>'+esc(x.body)+'</p></div>';}).join(""):"<p class='muted'>まだコメントはありません。</p>";}catch(e){box.textContent=e.message;}
 }
 
-let miniWorkActive=false;
-let miniWorkMedia=null;
-let miniWorkParent=null;
-
-function minimizeWork(){
-  var modal=$("viewerModal"),media=$("viewerMedia"),mini;
-  if(!modal||!media||miniWorkActive)return;
-  miniWorkMedia=media;
-  miniWorkParent=media.parentElement;
-  mini=document.getElementById("miniPlayer");
-  if(!mini){
-    mini=document.createElement("button");
-    mini.id="miniPlayer";
-    mini.type="button";
-    mini.setAttribute("aria-label","作品を元の大きさに戻す");
-    mini.innerHTML='<span class="miniPlayerMedia"></span><span class="miniPlayerTitle"></span>';
-    document.body.appendChild(mini);
-    mini.addEventListener("click",restoreMiniWork);
-  }
-  var slot=mini.querySelector(".miniPlayerMedia");
-  if(slot)slot.appendChild(media);
-  var title=mini.querySelector(".miniPlayerTitle");
-  if(title)title.textContent=$("viewerTitle").textContent||"作品";
-  miniWorkActive=true;
-  modal.classList.add("hidden");
-  document.body.classList.remove("viewerOpen");
-  mini.classList.add("show");
-}
-function restoreMiniWork(){
-  var modal=$("viewerModal"),mini=document.getElementById("miniPlayer");
-  if(!miniWorkActive||!miniWorkMedia||!miniWorkParent)return;
-  miniWorkParent.insertBefore(miniWorkMedia,miniWorkParent.firstChild);
-  miniWorkActive=false;
-  if(mini)mini.classList.remove("show");
-  modal.classList.remove("hidden");
-  document.body.classList.add("viewerOpen");
-}
-
-function setupViewerSwipeDown(){
-  var modal=$("viewerModal");
-  if(!modal)return;
-  var startX=0,startY=0,moved=false;
-  modal.addEventListener("touchstart",function(e){
-    if(e.touches&&e.touches[0]){
-      startX=e.touches[0].clientX;
-      startY=e.touches[0].clientY;
-      moved=false;
-    }
-  },{passive:true});
-  modal.addEventListener("touchmove",function(e){
-    if(!e.touches||!e.touches[0])return;
-    var dx=e.touches[0].clientX-startX,dy=e.touches[0].clientY-startY;
-    if(Math.abs(dy)>30&&Math.abs(dy)>Math.abs(dx)*1.25)moved=true;
-  },{passive:true});
-  modal.addEventListener("touchend",function(e){
-    if(!moved||!e.changedTouches||!e.changedTouches[0])return;
-    var dx=e.changedTouches[0].clientX-startX,dy=e.changedTouches[0].clientY-startY;
-    if(dy>140&&dy>Math.abs(dx)*1.35){minimizeWork();}
-    moved=false;
-  },{passive:true});
-}
-
 function closeWork(){
   $("viewerModal").classList.add("hidden");
   $("viewerBody").innerHTML="";
@@ -533,7 +471,6 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 
   $("viewerBack").addEventListener("click",closeWork);
-  setupViewerSwipeDown();
   
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
