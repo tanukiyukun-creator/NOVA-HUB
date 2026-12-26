@@ -782,11 +782,18 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
     }
   }
   const commentsEnabled=String(req.body.commentsEnabled||"true")!=="false";
+  const visibility=["public","private","unlisted"].includes(String(req.body.visibility||"public"))?String(req.body.visibility):"public";
+  const scheduledAt=req.body.scheduledAt?new Date(req.body.scheduledAt):null;
+  const subtitleUrl=String(req.body.subtitleUrl||"").trim().slice(0,2000)||null;
+  const transcript=String(req.body.transcript||"").slice(0,20000);
+  const isShort=String(req.body.isShort||"false")==="true";
+  let chapters=null;
+  if(req.body.chapters){try{const parsed=typeof req.body.chapters==="string"?JSON.parse(req.body.chapters):req.body.chapters;if(Array.isArray(parsed))chapters=JSON.stringify(parsed);}catch(e){}}
   if(!fileUrls.length&&fileUrl)fileUrls=[fileUrl];
-  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,fileUrls,thumbnailUrl,htmlContent,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString()};
+  const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,fileUrls,thumbnailUrl,htmlContent,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString(),visibility,scheduledAt:scheduledAt?scheduledAt.toISOString():null,chapters,subtitleUrl,transcript,isShort};
   if(useDB)await pool.query(
-    "INSERT INTO posts(id,title,description,type,author,author_id,file_url,file_urls,thumbnail_url,comments_enabled,views_count,html_content,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
-    [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,JSON.stringify(p.fileUrls),p.thumbnailUrl,p.commentsEnabled,p.viewsCount,p.htmlContent,p.createdAt]
+    "INSERT INTO posts(id,title,description,type,author,author_id,file_url,file_urls,thumbnail_url,comments_enabled,views_count,html_content,created_at,visibility,scheduled_at,chapters,subtitle_url,transcript,is_short) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
+    [p.id,p.title,p.description,p.type,p.author,p.authorId,p.fileUrl,JSON.stringify(p.fileUrls),p.thumbnailUrl,p.commentsEnabled,p.viewsCount,p.htmlContent,p.createdAt,p.visibility,p.scheduledAt,p.chapters,p.subtitleUrl,p.transcript,p.isShort]
   );
   else{posts.push(p);save("posts.json",posts)}
   res.json({post:p});
