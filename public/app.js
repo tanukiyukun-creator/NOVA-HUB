@@ -400,8 +400,6 @@ function setupViewerSwipeDown(){
   },{passive:true});
 }
 
-setupViewerSwipeDown();
-
 function closeWork(){
   $("viewerModal").classList.add("hidden");
   $("viewerBody").innerHTML="";
@@ -535,6 +533,7 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 
   $("viewerBack").addEventListener("click",closeWork);
+  setupViewerSwipeDown();
   
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
