@@ -160,3 +160,9 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .viewerMedia:fullscreen .viewerImage,.viewerMedia:fullscreen .viewerVideo,.viewerMedia:fullscreen .viewerFrame{width:100%;height:100%;max-width:100%;max-height:100%}
 .viewerMedia:fullscreen .mediaFullscreen{right:18px;bottom:18px}
 @media(max-width:650px){.mediaFullscreen{right:10px;bottom:10px;width:40px;height:40px}}
+
+/* Viewer header: back + NOVA HUB app icon */
+.viewerHeaderLeft{display:flex;align-items:center;gap:8px}
+.viewerBack{width:38px!important;height:38px!important;padding:0!important;border-radius:50%!important;font-size:27px!important;display:grid;place-items:center;background:#20242b!important;color:#fff!important}
+.viewerAppIcon{width:38px!important;height:38px!important;padding:0!important;border-radius:10px!important;background:linear-gradient(135deg,#fff,#bfc7d4)!important;color:#111!important;display:grid!important;place-items:center!important;font-size:20px!important;font-weight:900!important;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.viewerAppIcon span{line-height:1}
