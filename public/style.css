@@ -239,3 +239,9 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .viewerHeaderLeft strong{
   margin-left:10px!important;
 }
+
+
+/* Viewer: hide work title from the top header */
+.viewerHeaderLeft #viewerTitle{
+  display:none!important;
+}
