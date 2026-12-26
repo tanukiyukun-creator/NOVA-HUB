@@ -299,7 +299,7 @@ app.get("/api/posts/:id/comments",login,async(req,res)=>{
   const p=(await getPosts()).find(x=>x.id===req.params.id);
   if(!p)return res.status(404).json({error:"作品が見つかりません"});
   if(p.commentsEnabled===false)return res.status(403).json({error:"コメントは無効です"});
-  const r=await pool.query("SELECT id,username,body,created_at AS \"createdAt\" FROM comments WHERE post_id=$1 ORDER BY created_at ASC",[req.params.id]);
+  const r=await pool.query("SELECT id,username,body,parent_id AS \"parentId\",pinned,created_at AS \"createdAt\" FROM comments WHERE post_id=$1 ORDER BY pinned DESC,created_at ASC",[req.params.id]);
   res.json({comments:r.rows.map(x=>({...x,createdAt:new Date(x.createdAt).toISOString()}))});
 });
 app.post("/api/posts/:id/comments",login,async(req,res)=>{
