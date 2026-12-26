@@ -377,6 +377,10 @@ async function post(){
   var type=$("type").value;
   var selectedFiles=Array.from($("file").files||[]);
   var file=selectedFiles[0];
+  if(selectedFiles.length>1&&selectedFiles.some(function(f){return f.webkitRelativePath;})){
+    selectedFiles.sort(function(a,b){return String(a.webkitRelativePath||a.name).localeCompare(String(b.webkitRelativePath||b.name),undefined,{numeric:true,sensitivity:"base"});});
+    file=selectedFiles[0];
+  }
 
   if(!title){msg.textContent="作品タイトルを入力してください";$("title").focus();return;}
   if(!file){msg.textContent="公開する作品ファイルを選択してください";return;}
@@ -385,6 +389,13 @@ async function post(){
   fd.append("title",title);fd.append("type",type);fd.append("description",$("desc").value);
   selectedFiles.forEach(function(f){fd.append("file",f);});
   fd.append("commentsEnabled",$("commentsEnabled").checked?"true":"false");
+  fd.append("visibility",$("visibility").value||"public");
+  fd.append("scheduledAt",$("scheduledAt").value||"");
+  fd.append("subtitleUrl",$("subtitleUrl").value.trim());
+  fd.append("transcript",$("transcript").value);
+  fd.append("isShort",$("isShort").checked?"true":"false");
+  var chapterValue=$("chapters").value.trim();
+  if(chapterValue){try{var chapterData=JSON.parse(chapterValue);if(Array.isArray(chapterData))fd.append("chapters",JSON.stringify(chapterData));}catch(e){msg.textContent="チャプターのJSON形式が正しくありません";return;}}
   var thumb=$("thumbnail").files[0];
   if(thumb&&!(type==="video"&&$("thumbCanvas").dataset.ready==="1"))fd.append("thumbnail",thumb);
   if(type==="video"&&$("thumbCanvas").dataset.ready==="1"){
@@ -400,6 +411,7 @@ async function post(){
     $("title").value="";
     $("desc").value="";
     $("file").value="";$("thumbnail").value="";$("thumbnailName").textContent="＋ サムネイル画像を選択";$("thumbCanvas").dataset.ready="";$("thumbStatus").textContent="";$("videoThumbBox").classList.add("hidden");
+    $("visibility").value="public";$("scheduledAt").value="";$("chapters").value="";$("subtitleUrl").value="";$("transcript").value="";$("isShort").checked=false;
     updateFileName();
     await load();
     setTimeout(function(){show("home");},300);
@@ -496,8 +508,9 @@ document.addEventListener("DOMContentLoaded",function(){
     if(f){$("avatarPreview").src=URL.createObjectURL(f);$("avatarPreview").classList.add("hasImage");}
   });
   $("thumbnail").addEventListener("change",function(){var f=$("thumbnail").files[0];$("thumbnailName").textContent=f?"✓ "+f.name:"＋ サムネイル画像を選択";});
-  $("file").addEventListener("change",function(){updateFileName();var f=$("file").files[0];if(f&&$("type").value==="video"){var u=URL.createObjectURL(f);$("thumbVideo").src=u;$("videoThumbBox").classList.remove("hidden");}});
-  $("type").addEventListener("change",function(){var input=$("file");var multi=$("type").value==="image"||$("type").value==="manga";input.multiple=multi;var hint=$("fileHint");if(hint)hint.textContent=multi?"複数選択できます。選択した順番で表示されます":"作品ファイルをアップロード";var f=$("file").files[0];if($("type").value==="video"&&f){$("thumbVideo").src=URL.createObjectURL(f);$("videoThumbBox").classList.remove("hidden");}else $("videoThumbBox").classList.add("hidden");});
+  $("file").addEventListener("change",function(){updateFileName();var f=$("file").files[0];if(f&&$("type").value==="video"){var u=URL.createObjectURL(f);$("thumbVideo").src=u;$("videoThumbBox").classList.remove("hidden");}else if($("type").value!=="video"){$("videoThumbBox").classList.add("hidden");}});
+  if($("folderPick"))$("folderPick").addEventListener("click",function(){var input=$("file");input.multiple=true;input.setAttribute("webkitdirectory","");input.setAttribute("directory","");input.click();});
+  $("type").addEventListener("change",function(){var input=$("file");var multi=$("type").value==="image"||$("type").value==="manga";input.multiple=multi;input.removeAttribute("webkitdirectory");input.removeAttribute("directory");var hint=$("fileHint");if(hint)hint.textContent=multi?"複数選択・フォルダー選択ができます":"作品ファイルをアップロード";var fh=$("folderHint");if(fh)fh.textContent=multi?"フォルダー内の画像をまとめて1作品として投稿できます。":"フォルダー投稿は漫画・画像で利用できます。";var f=$("file").files[0];if($("type").value==="video"&&f){$("thumbVideo").src=URL.createObjectURL(f);$("videoThumbBox").classList.remove("hidden");}else $("videoThumbBox").classList.add("hidden");});
   $("captureThumb").addEventListener("click",function(){var v=$("thumbVideo"),c=$("thumbCanvas");if(!v.videoWidth)return; c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);c.dataset.ready="1";$("thumbStatus").textContent="✓ 現在の場面をサムネイルに設定しました";});
   $("authSubmit").addEventListener("click",doAuth);
   $("authToggle").addEventListener("click",toggleAuth);
