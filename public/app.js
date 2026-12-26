@@ -92,7 +92,7 @@ async function manageLoad(){
 async function openEditPost(id){
   var p=posts.find(function(x){return String(x.id)===String(id);});if(!p)return;
   $("editPostId").value=p.id;$("editTitle").value=p.title||"";$("editDesc").value=p.description||"";
-  $("editCommentsEnabled").checked=p.commentsEnabled!==false;$("editFile").value="";$("editThumbnail").value="";$("editFile").multiple=(p.type==="image"||p.type==="manga");
+  $("editCommentsEnabled").checked=p.commentsEnabled!==false;$("editVisibility").value=p.visibility||"public";$("editScheduledAt").value=p.scheduledAt?new Date(p.scheduledAt).toISOString().slice(0,16):"";try{$("editChapters").value=p.chapters?JSON.stringify(typeof p.chapters==="string"?JSON.parse(p.chapters):p.chapters):""}catch(e){$("editChapters").value=p.chapters||""}$("editSubtitleUrl").value=p.subtitleUrl||"";$("editTranscript").value=p.transcript||"";$("editFile").value="";$("editThumbnail").value="";$("editFile").multiple=(p.type==="image"||p.type==="manga");
   $("editFileName").textContent="作品ファイルを変更しない";$("editThumbnailName").textContent="サムネイルを変更しない";
   $("editFileHint").textContent=(p.type==="image"||p.type==="manga")?"複数選択できます。選択すると現在の作品ファイルを差し替えます":"選択すると現在の作品ファイルを差し替えます";
   $("editPostMsg").textContent="";$("editPostModal").classList.remove("hidden");
@@ -105,7 +105,7 @@ async function saveEditPost(){
   Array.from($("editFile").files||[]).forEach(function(f){fd.append("file",f);});
   var thumb=$("editThumbnail").files[0];if(thumb)fd.append("thumbnail",thumb);
   btn.disabled=true;msg.textContent="保存中…";
-  try{await api("/api/posts/"+encodeURIComponent(id),{method:"PUT",body:fd});closeEditPost();await load();manageLoad();}
+  try{await api("/api/posts/"+encodeURIComponent(id),{method:"PUT",body:fd});var ch=[];try{ch=JSON.parse($("editChapters").value||"[]");if(!Array.isArray(ch))ch=[]}catch(e){}await api("/api/posts/"+encodeURIComponent(id)+"/publish-settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visibility:$("editVisibility").value,scheduledAt:$("editScheduledAt").value||null})});await api("/api/posts/"+encodeURIComponent(id)+"/metadata",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chapters:ch,subtitleUrl:$("editSubtitleUrl").value.trim(),transcript:$("editTranscript").value})});closeEditPost();await load();manageLoad();}
   catch(e){msg.textContent="保存できませんでした: "+e.message;}finally{btn.disabled=false;}
 }
 function closeMenu(){var m=$("sideMenu");if(m)m.classList.add("hidden");}
