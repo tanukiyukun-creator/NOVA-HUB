@@ -8,6 +8,8 @@ const fs=require("fs");
 const path=require("path");
 const {v2:cloudinary}=require("cloudinary");
 const streamifier=require("streamifier");
+const http=require("http");
+const WebSocket=require("ws");
 
 function cloudinaryVideoPlaybackUrl(url){
   const s=String(url||"");
@@ -69,6 +71,21 @@ async function initDB(){
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS comments_enabled BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS views_count INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE posts ADD COLUMN IF NOT EXISTS file_urls TEXT;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS visibility TEXT NOT NULL DEFAULT 'public';
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMPTZ;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS chapters TEXT;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS subtitle_url TEXT;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS transcript TEXT;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS live_room TEXT;
+    ALTER TABLE posts ADD COLUMN IF NOT EXISTS is_short BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE TABLE IF NOT EXISTS subscriptions(subscriber_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,channel_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(subscriber_id,channel_id));
+    CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL DEFAULT '',post_id TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),read_at TIMESTAMPTZ);
+    CREATE TABLE IF NOT EXISTS watch_history(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,watched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(user_id,post_id));
+    CREATE TABLE IF NOT EXISTS playlists(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,is_public BOOLEAN NOT NULL DEFAULT FALSE,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+    CREATE TABLE IF NOT EXISTS playlist_items(playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,position INTEGER NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(playlist_id,post_id));
+    CREATE TABLE IF NOT EXISTS not_interested(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,PRIMARY KEY(user_id,post_id));
+    ALTER TABLE comments ADD COLUMN IF NOT EXISTS parent_id TEXT REFERENCES comments(id) ON DELETE CASCADE;
+    ALTER TABLE comments ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE TABLE IF NOT EXISTS user_sessions(
       sid VARCHAR NOT NULL PRIMARY KEY,
       sess JSON NOT NULL,
@@ -120,8 +137,8 @@ async function getUsers(){
 }
 async function getPosts(){
   if(useDB){
-    const r=await pool.query("SELECT p.id,p.title,p.description,p.type,p.author,p.author_id AS \"authorId\",p.file_url AS \"fileUrl\",p.thumbnail_url AS \"thumbnailUrl\",p.comments_enabled AS \"commentsEnabled\",p.views_count AS \"viewsCount\",p.created_at AS \"createdAt\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id ORDER BY p.created_at DESC");
-    return r.rows.map(x=>({...x,fileUrls:(()=>{try{const a=JSON.parse(x.fileUrls||"");return Array.isArray(a)?a:[];}catch(e){return []}})(),createdAt:new Date(x.createdAt).toISOString(),commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0)}));
+    const r=await pool.query("SELECT p.id,p.title,p.description,p.type,p.author,p.author_id AS \"authorId\",p.file_url AS \"fileUrl\",p.file_urls AS \"fileUrls\",p.thumbnail_url AS \"thumbnailUrl\",p.comments_enabled AS \"commentsEnabled\",p.views_count AS \"viewsCount\",p.created_at AS \"createdAt\",p.visibility AS \"visibility\",p.scheduled_at AS \"scheduledAt\",p.chapters AS \"chapters\",p.subtitle_url AS \"subtitleUrl\",p.transcript AS \"transcript\",p.live_room AS \"liveRoom\",p.is_short AS \"isShort\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id ORDER BY p.created_at DESC");
+    return r.rows.map(x=>({...x,fileUrls:(()=>{try{const a=JSON.parse(x.fileUrls||"");return Array.isArray(a)?a:[];}catch(e){return []}})(),createdAt:new Date(x.createdAt).toISOString(),scheduledAt:x.scheduledAt?new Date(x.scheduledAt).toISOString():null,commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0),isShort:!!x.isShort})).filter(x=>x.visibility!=="private"&&(!x.scheduledAt||new Date(x.scheduledAt)<=new Date()));
   }
   return [...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
