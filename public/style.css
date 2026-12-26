@@ -245,3 +245,8 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .viewerHeaderLeft #viewerTitle{
   display:none!important;
 }
+
+/* Final viewer back-button cleanup: remove any black edge/line around ‹ */
+.viewerHeaderLeft,.viewerBack{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;}
+.viewerBack{color:#fff!important;border-radius:0!important;width:40px!important;height:40px!important;margin:0!important;padding:0!important;font-size:30px!important;line-height:1!important;}
+.viewerBack::before,.viewerBack::after{content:none!important;display:none!important;}
