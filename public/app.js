@@ -78,9 +78,10 @@ async function manageLoad(){
     box.innerHTML=mine.length?mine.map(function(p){
       var thumb=thumbnailUrl(p);
       var image=thumb?'<img class="myPostThumb" src="'+esc(thumb)+'" alt="">':'<div class="myPostThumb"></div>';
-      return '<div class="myPostItem">'+image+'<div class="myPostInfo"><b>'+esc(p.title)+'</b><small>'+esc(p.type)+'　👁 '+Number(p.viewsCount||0)+' 回視聴</small><div class="myPostActions"><button type="button" data-manage-open="'+esc(p.id)+'" data-manage-type="'+esc(p.type)+'">開く</button><button type="button" class="danger" data-manage-delete="'+esc(p.id)+'">削除</button></div></div></div>';
+      return '<div class="myPostItem">'+image+'<div class="myPostInfo"><b>'+esc(p.title)+'</b><small>'+esc(p.type)+'　👁 '+Number(p.viewsCount||0)+' 回視聴</small><div class="myPostActions"><button type="button" data-manage-open="'+esc(p.id)+'" data-manage-type="'+esc(p.type)+'">開く</button><button type="button" data-manage-edit="'+esc(p.id)+'">編集</button><button type="button" class="danger" data-manage-delete="'+esc(p.id)+'">削除</button></div></div></div>';
     }).join(""):"<p class='muted'>まだ作品を投稿していません。</p>";
     box.querySelectorAll("[data-manage-open]").forEach(function(b){b.addEventListener("click",function(){openWork(b.dataset.manageOpen,b.dataset.manageType);});});
+    box.querySelectorAll("[data-manage-edit]").forEach(function(b){b.addEventListener("click",function(){openEditPost(b.dataset.manageEdit);});});
     box.querySelectorAll("[data-manage-delete]").forEach(function(b){b.addEventListener("click",async function(){
       if(!confirm("この作品を削除しますか？"))return;
       try{await api("/api/posts/"+encodeURIComponent(b.dataset.manageDelete),{method:"DELETE"});await load();manageLoad();}catch(e){alert(e.message);}
@@ -88,6 +89,25 @@ async function manageLoad(){
   }catch(e){box.innerHTML="<p>読み込みに失敗しました: "+esc(e.message)+"</p>";}
 }
 
+async function openEditPost(id){
+  var p=posts.find(function(x){return String(x.id)===String(id);});if(!p)return;
+  $("editPostId").value=p.id;$("editTitle").value=p.title||"";$("editDesc").value=p.description||"";
+  $("editCommentsEnabled").checked=p.commentsEnabled!==false;$("editFile").value="";$("editThumbnail").value="";
+  $("editFileName").textContent="作品ファイルを変更しない";$("editThumbnailName").textContent="サムネイルを変更しない";
+  $("editFileHint").textContent=(p.type==="image"||p.type==="manga")?"複数選択できます。選択すると現在の作品ファイルを差し替えます":"選択すると現在の作品ファイルを差し替えます";
+  $("editPostMsg").textContent="";$("editPostModal").classList.remove("hidden");
+}
+function closeEditPost(){$("editPostModal").classList.add("hidden");}
+async function saveEditPost(){
+  var id=$("editPostId").value,btn=$("editPostSave"),msg=$("editPostMsg");if(!id)return;
+  var title=$("editTitle").value.trim();if(!title){msg.textContent="作品タイトルを入力してください";return;}
+  var fd=new FormData();fd.append("title",title);fd.append("description",$("editDesc").value);fd.append("commentsEnabled",$("editCommentsEnabled").checked?"true":"false");
+  Array.from($("editFile").files||[]).forEach(function(f){fd.append("file",f);});
+  var thumb=$("editThumbnail").files[0];if(thumb)fd.append("thumbnail",thumb);
+  btn.disabled=true;msg.textContent="保存中…";
+  try{await api("/api/posts/"+encodeURIComponent(id),{method:"PUT",body:fd});closeEditPost();await load();manageLoad();}
+  catch(e){msg.textContent="保存できませんでした: "+e.message;}finally{btn.disabled=false;}
+}
 function closeMenu(){var m=$("sideMenu");if(m)m.classList.add("hidden");}
 
 async function load(){
@@ -409,6 +429,12 @@ document.addEventListener("DOMContentLoaded",function(){
   document.querySelectorAll(".feedTab").forEach(function(b){b.addEventListener("click",function(){feedSort=b.dataset.sort;document.querySelectorAll(".feedTab").forEach(function(x){x.classList.remove("active")});b.classList.add("active");render();});});
   $("navProfile").addEventListener("click",function(){show(me?"profile":"auth");});
   $("profileLogout").addEventListener("click",async function(){await api("/api/logout",{method:"POST"});me=null;update();show("auth");});
+  $("editPostSave").addEventListener("click",function(e){e.preventDefault();saveEditPost();});
+  $("editPostClose").addEventListener("click",closeEditPost);
+  $("editPostCancel").addEventListener("click",closeEditPost);
+  $("editPostBackdrop").addEventListener("click",closeEditPost);
+  $("editFile").addEventListener("change",function(){var n=$("editFile").files.length;$("editFileName").textContent=n?(n+"個のファイルを選択"):"作品ファイルを変更しない";});
+  $("editThumbnail").addEventListener("change",function(){var f=$("editThumbnail").files[0];$("editThumbnailName").textContent=f?"✓ "+f.name:"サムネイルを変更しない";});
   $("profileSubmit").addEventListener("click",saveProfile);
   $("avatar").addEventListener("change",function(){
     var f=$("avatar").files[0];
