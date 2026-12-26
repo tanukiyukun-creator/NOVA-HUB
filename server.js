@@ -383,6 +383,50 @@ app.delete("/api/history",login,async(req,res)=>{
   res.json({ok:true});
 });
 
+
+app.get("/api/playlists",login,async(req,res)=>{
+  if(!useDB)return res.json({playlists:[]});
+  const r=await pool.query("SELECT id,name,is_public AS \"isPublic\",created_at AS \"createdAt\" FROM playlists WHERE user_id=$1 ORDER BY created_at DESC",[req.session.uid]);res.json({playlists:r.rows});
+});
+app.post("/api/playlists",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const name=String(req.body.name||"").trim().slice(0,80);if(!name)return res.status(400).json({error:"プレイリスト名を入力してください"});
+  const r=await pool.query("INSERT INTO playlists(id,user_id,name,is_public) VALUES($1,$2,$3,$4) RETURNING id,name,is_public AS \"isPublic\"",[id(),req.session.uid,name,!!req.body.isPublic]);res.json({playlist:r.rows[0]});
+});
+app.post("/api/playlists/:id/items",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const own=await pool.query("SELECT 1 FROM playlists WHERE id=$1 AND user_id=$2",[req.params.id,req.session.uid]);if(!own.rowCount)return res.status(404).json({error:"プレイリストがありません"});
+  await pool.query("INSERT INTO playlist_items(playlist_id,post_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.body.postId]);res.json({ok:true});
+});
+app.get("/api/playlists/:id",login,async(req,res)=>{
+  if(!useDB)return res.json({posts:[]});
+  const own=await pool.query("SELECT 1 FROM playlists WHERE id=$1 AND user_id=$2",[req.params.id,req.session.uid]);if(!own.rowCount)return res.status(404).json({error:"プレイリストがありません"});
+  const r=await pool.query("SELECT p.* FROM playlist_items i JOIN posts p ON p.id=i.post_id WHERE i.playlist_id=$1 ORDER BY i.position,i.created_at",[req.params.id]);res.json({posts:r.rows});
+});
+app.post("/api/posts/:id/not-interested",login,async(req,res)=>{
+  if(useDB)await pool.query("INSERT INTO not_interested(user_id,post_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.session.uid,req.params.id]);
+  res.json({ok:true});
+});
+app.get("/api/channel/:username",login,async(req,res)=>{
+  const u=(await getUsers()).find(x=>x.username.toLowerCase()===String(req.params.username).toLowerCase());if(!u)return res.status(404).json({error:"ユーザーが見つかりません"});
+  const profile=useDB?(await pool.query("SELECT avatar_url AS \"avatarUrl\",bio FROM profiles WHERE user_id=$1",[u.id])).rows[0]||{}:{};
+  const ps=(await getPosts()).filter(p=>String(p.authorId)===String(u.id));
+  const sub=useDB?(await pool.query("SELECT 1 FROM subscriptions WHERE subscriber_id=$1 AND channel_id=$2",[req.session.uid,u.id])).rowCount>0:false;
+  const count=useDB?(await pool.query("SELECT COUNT(*)::int n FROM subscriptions WHERE channel_id=$1",[u.id])).rows[0].n:0;
+  res.json({channel:{id:u.id,username:u.username,avatarUrl:profile.avatarUrl||null,bio:profile.bio||"",subscribed:sub,subscriberCount:count,posts:ps}});
+});
+app.post("/api/posts/:id/comment-reply",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const p=(await getPosts()).find(x=>x.id===req.params.id);if(!p||p.commentsEnabled===false)return res.status(404).json({error:"コメントできません"});
+  const parent=String(req.body.parentId||"");const body=String(req.body.body||"").trim().slice(0,1000);if(!parent||!body)return res.status(400).json({error:"返信を入力してください"});
+  const u=(await getUsers()).find(x=>x.id===req.session.uid);const r=await pool.query("INSERT INTO comments(id,post_id,user_id,username,body,parent_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,username,body,parent_id AS \"parentId\",created_at AS \"createdAt\"",[id(),p.id,u.id,u.username,body,parent]);res.json({comment:r.rows[0]});
+});
+app.post("/api/comments/:id/pin",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const c=(await pool.query("SELECT c.post_id,p.author_id FROM comments c JOIN posts p ON p.id=c.post_id WHERE c.id=$1",[req.params.id])).rows[0];if(!c||String(c.author_id)!==String(req.session.uid))return res.status(403).json({error:"投稿者のみ固定できます"});
+  await pool.query("UPDATE comments SET pinned=false WHERE post_id=$1",[c.post_id]);await pool.query("UPDATE comments SET pinned=true WHERE id=$1",[req.params.id]);res.json({ok:true});
+});
+
 app.get("/game/:id",async(req,res)=>{
   try{
     const ps=await getPosts();
