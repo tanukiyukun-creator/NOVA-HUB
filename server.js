@@ -256,7 +256,7 @@ app.get("/api/posts",login,async(req,res)=>{
   } else ps.forEach(p=>{p.likes=0;p.dislikes=0;p.myReaction=null;p.saved=false;});
   res.json({posts:ps});
 });
-app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:20},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
+app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:100},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
   try{
     const us=await getUsers(),u=us.find(x=>x.id===req.session.uid),ps=await getPosts(),p=ps.find(x=>String(x.id)===String(req.params.id));
     if(!p||String(p.authorId)!==String(u.id))return res.status(404).json({error:"自分の作品が見つかりません"});
