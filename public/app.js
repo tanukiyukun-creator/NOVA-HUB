@@ -390,7 +390,7 @@ async function post(){
   selectedFiles.forEach(function(f){fd.append("file",f);});
   fd.append("commentsEnabled",$("commentsEnabled").checked?"true":"false");
   fd.append("visibility",$("visibility").value||"public");
-  fd.append("scheduledAt",$("scheduledAt").value||"");
+  fd.append("scheduledAt",$("scheduledAt").value?new Date($("scheduledAt").value).toISOString():"");
   fd.append("subtitleUrl",$("subtitleUrl").value.trim());
   fd.append("transcript",$("transcript").value);
   fd.append("isShort",$("isShort").checked?"true":"false");
