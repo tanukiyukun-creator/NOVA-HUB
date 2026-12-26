@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#020617"/><stop offset=".55" stop-color="#050b22"/><stop offset="1" stop-color="#12002d"/></linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18d9ff"/><stop offset=".5" stop-color="#1677ff"/><stop offset="1" stop-color="#a72cff"/></linearGradient>
+ <linearGradient id="n" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#2cecff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#f5efff"/></linearGradient>
+ <linearGradient id="orb" x1="0" y1=".8" x2="1" y2=".2"><stop stop-color="#20e7ff"/><stop offset=".55" stop-color="#1b7dff"/><stop offset="1" stop-color="#d45cff"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <clipPath id="round"><rect x="12" y="12" width="488" height="488" rx="92"/></clipPath>
+</defs>
+<rect width="512" height="512" rx="96" fill="url(#bg)"/>
+<rect x="12" y="12" width="488" height="488" rx="92" fill="none" stroke="url(#edge)" stroke-width="8"/>
+<g clip-path="url(#round)">
+ <path d="M75 330 C150 190 325 105 442 145 C505 167 505 218 454 246 C370 292 230 343 100 386" fill="none" stroke="url(#orb)" stroke-width="16" stroke-linecap="round" filter="url(#glow)"/>
+ <path d="M135 305 L155 155 L220 155 L350 295 L370 155 L430 155 L410 360 L345 360 L215 220 L198 360 L132 360 Z" fill="url(#n)" filter="url(#glow)"/>
+ <path d="M377 255 L438 292 L377 329 Z" fill="#fff" filter="url(#glow)"/>
+</g>
+</svg>
