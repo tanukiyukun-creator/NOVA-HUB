@@ -422,10 +422,19 @@ app.get("/api/playlists",login,async(req,res)=>{
   if(!useDB)return res.json({playlists:[]});
   const r=await pool.query("SELECT id,name,is_public AS \"isPublic\",created_at AS \"createdAt\" FROM playlists WHERE user_id=$1 ORDER BY created_at DESC",[req.session.uid]);res.json({playlists:r.rows});
 });
-app.post("/api/playlists",login,async(req,res)=>{
+app.put("/api/playlists/:id",login,async(req,res)=>{
   if(!useDB)return res.status(503).json({error:"データベースが必要です"});
-  const name=String(req.body.name||"").trim().slice(0,80);if(!name)return res.status(400).json({error:"プレイリスト名を入力してください"});
-  const r=await pool.query("INSERT INTO playlists(id,user_id,name,is_public) VALUES($1,$2,$3,$4) RETURNING id,name,is_public AS \"isPublic\"",[id(),req.session.uid,name,!!req.body.isPublic]);res.json({playlist:r.rows[0]});
+  const name=String(req.body.name||"").trim().slice(0,80);
+  if(!name)return res.status(400).json({error:"プレイリスト名を入力してください"});
+  const r=await pool.query("UPDATE playlists SET name=$1 WHERE id=$2 AND user_id=$3 RETURNING id,name,is_public AS \"isPublic\"",[name,req.params.id,req.session.uid]);
+  if(!r.rowCount)return res.status(404).json({error:"プレイリストがありません"});
+  res.json({playlist:r.rows[0]});
+});
+app.delete("/api/playlists/:id",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const r=await pool.query("DELETE FROM playlists WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id,req.session.uid]);
+  if(!r.rowCount)return res.status(404).json({error:"プレイリストがありません"});
+  res.json({ok:true});
 });
 app.post("/api/playlists/:id/items",login,async(req,res)=>{
   if(!useDB)return res.status(503).json({error:"データベースが必要です"});
