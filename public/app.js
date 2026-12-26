@@ -471,7 +471,6 @@ document.addEventListener("DOMContentLoaded",function(){
   });
 
   $("viewerBack").addEventListener("click",closeWork);
-  $("viewerAppIcon").addEventListener("click",function(){closeWork();show("home");});
   
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
