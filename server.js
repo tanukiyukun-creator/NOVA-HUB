@@ -226,6 +226,7 @@ app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name
     if(!title||title.length>120)return res.status(400).json({error:"タイトルは1〜120文字で入力してください"});
     const reqFiles=req.files?.file||[],thumbFile=req.files?.thumbnail?.[0];
     let fileUrl=p.fileUrl||null,fileUrls=Array.isArray(p.fileUrls)&&p.fileUrls.length?p.fileUrls.slice():[],htmlContent=p.htmlContent||null;
+    if(useDB&&p.type==="game"){const hr=await pool.query('SELECT html_content AS "htmlContent" FROM posts WHERE id=$1',[p.id]);htmlContent=hr.rows[0]?.htmlContent||null;}
     if(reqFiles.length){
       if(p.type==="game"){
         const f=reqFiles[0],name=String(f.originalname||"").toLowerCase(),mime=String(f.mimetype||"").toLowerCase();
