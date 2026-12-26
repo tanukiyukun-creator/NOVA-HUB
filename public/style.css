@@ -212,3 +212,30 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
   .viewerModal{inset:60px 0 0!important;}
   .viewerHeader{height:52px!important;min-height:52px!important;padding:0 10px!important;}
 }
+
+
+/* Viewer header cleanup: no app icon, no separator line, back button at far left */
+.viewerHeader{
+  border:0!important;
+  border-bottom:0!important;
+  box-shadow:none!important;
+  padding-left:0!important;
+  padding-right:0!important;
+}
+.viewerHeaderLeft{
+  width:100%!important;
+  gap:0!important;
+  margin:0!important;
+  padding:0!important;
+}
+.viewerBack{
+  margin:0!important;
+  flex:none!important;
+  width:44px!important;
+  height:44px!important;
+  border-radius:0 22px 22px 0!important;
+  padding:0!important;
+}
+.viewerHeaderLeft strong{
+  margin-left:10px!important;
+}
