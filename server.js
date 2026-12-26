@@ -817,7 +817,7 @@ liveWss.on("connection",(ws)=>{
   const room=ws.room;
   if(!liveRooms.has(room))liveRooms.set(room,new Set());
   const peers=liveRooms.get(room);peers.add(ws);
-  ws.on("message",raw=>{let msg;try{msg=JSON.parse(raw.toString())}catch{return}if(msg.type==="host")ws.role="host";for(const peer of peers){if(peer!==ws&&peer.readyState===WebSocket.OPEN)peer.send(JSON.stringify({...msg,from:ws.id}));}});
+  ws.on("message",raw=>{let msg;try{msg=JSON.parse(raw.toString())}catch{return}if(msg.type==="host")ws.role="host";for(const peer of peers){if(peer===ws||peer.readyState!==WebSocket.OPEN)continue;if(msg.to&&msg.to!==peer.id)continue;peer.send(JSON.stringify({...msg,from:ws.id}));}});
   ws.on("close",()=>{peers.delete(ws);if(!peers.size)liveRooms.delete(room);});
 });
 initDB().then(()=>server.listen(PORT,()=>console.log("NOVA HUB listening on "+PORT))).catch(err=>{console.error(err);process.exit(1)});
