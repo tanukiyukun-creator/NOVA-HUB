@@ -92,7 +92,7 @@ async function manageLoad(){
 async function openEditPost(id){
   var p=posts.find(function(x){return String(x.id)===String(id);});if(!p)return;
   $("editPostId").value=p.id;$("editTitle").value=p.title||"";$("editDesc").value=p.description||"";
-  $("editCommentsEnabled").checked=p.commentsEnabled!==false;$("editFile").value="";$("editThumbnail").value="";
+  $("editCommentsEnabled").checked=p.commentsEnabled!==false;$("editFile").value="";$("editThumbnail").value="";$("editFile").multiple=(p.type==="image"||p.type==="manga");
   $("editFileName").textContent="作品ファイルを変更しない";$("editThumbnailName").textContent="サムネイルを変更しない";
   $("editFileHint").textContent=(p.type==="image"||p.type==="manga")?"複数選択できます。選択すると現在の作品ファイルを差し替えます":"選択すると現在の作品ファイルを差し替えます";
   $("editPostMsg").textContent="";$("editPostModal").classList.remove("hidden");
