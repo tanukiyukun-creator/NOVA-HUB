@@ -214,11 +214,8 @@ async function openWork(id,type){
         '<div class="viewerActionRow">'+
           '<button data-react="like">👍 '+Number(p.likes||0)+'</button>'+
           '<button data-react="dislike">👎 '+Number(p.dislikes||0)+'</button>'+
-          '<button data-save="1">🔖 '+(p.saved?"保存済み":"後で見る")+'</button>'+
           '<button data-playlist-add="1">📚 プレイリストに追加</button>'+
           '<button data-share="1">↗ 共有</button>'+
-          '<button data-queue="1">＋ キュー</button>'+
-          '<button data-not-interested="1">⋯ 興味なし</button>'+
           (type==="video" ? '<button data-pip="1">▣ PiP</button><select id="playbackSpeed" class="viewerSpeed" aria-label="再生速度"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select><button data-autoplay="1">自動再生: '+(localStorage.getItem("novaAutoplay")!=="off"?"ON":"OFF")+'</button>' : '')+
           '<span class="viewerStats">👁 '+Number(p.viewsCount||0)+' 回視聴</span>'+
         '</div>'+
@@ -355,17 +352,10 @@ async function openWork(id,type){
     });
   }
   var shareBtn=body.querySelector("[data-share]");if(shareBtn)shareBtn.addEventListener("click",async function(){try{await navigator.clipboard.writeText(location.origin+"/?work="+encodeURIComponent(id));shareBtn.textContent="✓ URLをコピー"}catch(e){shareBtn.textContent="共有できませんでした"}});
-  var niBtn=body.querySelector("[data-not-interested]");if(niBtn)niBtn.addEventListener("click",async function(){await api("/api/posts/"+encodeURIComponent(id)+"/not-interested",{method:"POST"}).catch(()=>{});closeWork();await load();});
-  var queueBtn=body.querySelector("[data-queue]");if(queueBtn)queueBtn.addEventListener("click",function(){try{var q=JSON.parse(localStorage.getItem("novaQueue")||"[]");if(!q.includes(id))q.push(id);localStorage.setItem("novaQueue",JSON.stringify(q));queueBtn.textContent="✓ キュー追加済み"}catch(e){}});
   var pipBtn=body.querySelector("[data-pip]");if(pipBtn)pipBtn.addEventListener("click",function(){var v=body.querySelector(".viewerVideo");if(v&&v.requestPictureInPicture)v.requestPictureInPicture().catch(()=>{});});
   var speed=body.querySelector("#playbackSpeed"),video=body.querySelector(".viewerVideo");if(speed&&video)speed.onchange=function(){video.playbackRate=Number(speed.value)};
   var autoBtn=body.querySelector("[data-autoplay]");if(autoBtn&&video)autoBtn.onclick=function(){var on=localStorage.getItem("novaAutoplay")!=="off";on=!on;localStorage.setItem("novaAutoplay",on?"on":"off");autoBtn.textContent="自動再生: "+(on?"ON":"OFF")};
   if(video&&localStorage.getItem("novaAutoplay")!=="off")video.addEventListener("ended",function(){var idx=posts.findIndex(function(x){return String(x.id)===String(id)});if(idx>=0&&posts[idx+1])openWork(posts[idx+1].id,posts[idx+1].type)});
-  var saveBtn=body.querySelector("[data-save]");
-  if(saveBtn)saveBtn.addEventListener("click",async function(){
-    var r=await api("/api/posts/"+encodeURIComponent(id)+"/save",{method:"POST"});
-    p.saved=r.saved;render();openWork(id,type);
-  });
   var playlistBtn=body.querySelector("[data-playlist-add]");
   if(playlistBtn)playlistBtn.addEventListener("click",async function(){
     try{
