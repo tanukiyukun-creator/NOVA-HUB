@@ -345,6 +345,44 @@ app.get("/api/profile/:username",login,async(req,res)=>{
   res.json({profile:{username:u.username,avatarUrl:r.rows[0]?.avatarUrl||null,bio:r.rows[0]?.bio||""}});
 });
 
+
+app.get("/api/subscriptions",login,async(req,res)=>{
+  if(!useDB)return res.json({channels:[]});
+  const r=await pool.query("SELECT u.id,u.username,pr.avatar_url AS \"avatarUrl\" FROM subscriptions s JOIN users u ON u.id=s.channel_id LEFT JOIN profiles pr ON pr.user_id=u.id WHERE s.subscriber_id=$1 ORDER BY s.created_at DESC",[req.session.uid]);
+  res.json({channels:r.rows});
+});
+app.post("/api/users/:id/subscribe",login,async(req,res)=>{
+  if(!useDB)return res.json({subscribed:false});
+  if(String(req.params.id)===String(req.session.uid))return res.status(400).json({error:"自分自身は登録できません"});
+  const exists=await pool.query("SELECT 1 FROM subscriptions WHERE subscriber_id=$1 AND channel_id=$2",[req.session.uid,req.params.id]);
+  if(exists.rowCount){await pool.query("DELETE FROM subscriptions WHERE subscriber_id=$1 AND channel_id=$2",[req.session.uid,req.params.id]);return res.json({subscribed:false});}
+  await pool.query("INSERT INTO subscriptions(subscriber_id,channel_id) VALUES($1,$2)",[req.session.uid,req.params.id]);
+  await pool.query("INSERT INTO notifications(id,user_id,kind,title,body) VALUES($1,$2,'subscription','新しいチャンネル登録','あなたのチャンネルが登録されました')",[id(),req.params.id]);
+  res.json({subscribed:true});
+});
+app.get("/api/notifications",login,async(req,res)=>{
+  if(!useDB)return res.json({notifications:[]});
+  const r=await pool.query("SELECT id,kind,title,body,post_id AS \"postId\",created_at AS \"createdAt\",read_at AS \"readAt\" FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.session.uid]);
+  res.json({notifications:r.rows});
+});
+app.post("/api/notifications/read",login,async(req,res)=>{
+  if(useDB)await pool.query("UPDATE notifications SET read_at=NOW() WHERE user_id=$1 AND read_at IS NULL",[req.session.uid]);
+  res.json({ok:true});
+});
+app.post("/api/posts/:id/history",login,async(req,res)=>{
+  if(useDB)await pool.query("INSERT INTO watch_history(user_id,post_id) VALUES($1,$2) ON CONFLICT(user_id,post_id) DO UPDATE SET watched_at=NOW()",[req.session.uid,req.params.id]);
+  res.json({ok:true});
+});
+app.get("/api/history",login,async(req,res)=>{
+  if(!useDB)return res.json({posts:[]});
+  const r=await pool.query("SELECT p.id,p.title,p.type,p.author,p.thumbnail_url AS \"thumbnailUrl\",p.views_count AS \"viewsCount\",h.watched_at AS \"watchedAt\" FROM watch_history h JOIN posts p ON p.id=h.post_id WHERE h.user_id=$1 ORDER BY h.watched_at DESC LIMIT 100",[req.session.uid]);
+  res.json({posts:r.rows});
+});
+app.delete("/api/history",login,async(req,res)=>{
+  if(useDB)await pool.query("DELETE FROM watch_history WHERE user_id=$1",[req.session.uid]);
+  res.json({ok:true});
+});
+
 app.get("/game/:id",async(req,res)=>{
   try{
     const ps=await getPosts();
