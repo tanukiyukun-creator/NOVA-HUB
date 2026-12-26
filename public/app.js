@@ -434,8 +434,8 @@ document.addEventListener("DOMContentLoaded",function(){
     if(b){e.preventDefault();openWork(b.getAttribute("data-open-id"),b.getAttribute("data-open-type"));}
   });
 
-  $("viewerClose").addEventListener("click",closeWork);
   $("viewerBack").addEventListener("click",closeWork);
+  $("viewerAppIcon").addEventListener("click",function(){closeWork();show("home");});
   
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
