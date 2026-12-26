@@ -650,8 +650,29 @@ async function featureOpen(kind){
     try{
       var d=await api("/api/playlists");
       $("featureList").innerHTML=d.playlists.length?d.playlists.map(function(p){
-        return "<div class='featureItem'><b>"+esc(p.name)+"</b><button type='button' data-pid='"+esc(p.id)+"'>開く</button></div>";
+        return "<div class='featureItem playlistRow'><div><b>"+esc(p.name)+"</b></div><div class='featureActions'><button type='button' data-pid='"+esc(p.id)+"'>開く</button><button type='button' data-edit-playlist='"+esc(p.id)+"' data-edit-name='"+esc(p.name)+"'>編集</button><button type='button' data-delete-playlist='"+esc(p.id)+"'>削除</button></div></div>";
       }).join(""):"<p class='muted'>プレイリストはありません。</p>";
+      $("featureList").querySelectorAll("[data-edit-playlist]").forEach(function(btn){
+        btn.onclick=async function(){
+          var name=prompt("プレイリスト名を編集",btn.dataset.editName||"");
+          if(name===null)return;
+          name=name.trim();
+          if(!name)return;
+          try{
+            await api("/api/playlists/"+encodeURIComponent(btn.dataset.editPlaylist),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name})});
+            featureOpen("playlists");
+          }catch(e){alert("編集できませんでした: "+e.message);}
+        };
+      });
+      $("featureList").querySelectorAll("[data-delete-playlist]").forEach(function(btn){
+        btn.onclick=async function(){
+          if(!confirm("このプレイリストを削除しますか？"))return;
+          try{
+            await api("/api/playlists/"+encodeURIComponent(btn.dataset.deletePlaylist),{method:"DELETE"});
+            featureOpen("playlists");
+          }catch(e){alert("削除できませんでした: "+e.message);}
+        };
+      });
       $("playlistCreate").onclick=async function(){
         var n=$("playlistName").value.trim();if(!n)return;
         await api("/api/playlists",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,isPublic:false})});
