@@ -427,6 +427,50 @@ app.post("/api/comments/:id/pin",login,async(req,res)=>{
   await pool.query("UPDATE comments SET pinned=false WHERE post_id=$1",[c.post_id]);await pool.query("UPDATE comments SET pinned=true WHERE id=$1",[req.params.id]);res.json({ok:true});
 });
 
+
+app.post("/api/posts/:id/publish-settings",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const v=["public","private","unlisted"].includes(req.body.visibility)?req.body.visibility:"public";
+  const scheduled=req.body.scheduledAt?new Date(req.body.scheduledAt):null;
+  const r=await pool.query("UPDATE posts SET visibility=$1,scheduled_at=$2 WHERE id=$3 AND author_id=$4 RETURNING visibility,scheduled_at AS \"scheduledAt\"",[v,scheduled,req.params.id,req.session.uid]);
+  if(!r.rowCount)return res.status(404).json({error:"作品が見つかりません"});res.json({settings:r.rows[0]});
+});
+app.post("/api/posts/:id/metadata",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const chapters=Array.isArray(req.body.chapters)?JSON.stringify(req.body.chapters):null;
+  const r=await pool.query("UPDATE posts SET chapters=$1,subtitle_url=$2,transcript=$3 WHERE id=$4 AND author_id=$5 RETURNING chapters,subtitle_url AS \"subtitleUrl\",transcript",[chapters,req.body.subtitleUrl||null,String(req.body.transcript||""),req.params.id,req.session.uid]);
+  if(!r.rowCount)return res.status(404).json({error:"作品が見つかりません"});res.json({metadata:r.rows[0]});
+});
+app.post("/api/community",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const body=String(req.body.body||"").trim().slice(0,2000),poll=Array.isArray(req.body.options)?req.body.options.map(x=>String(x).slice(0,100)).filter(Boolean):[];
+  if(!body)return res.status(400).json({error:"本文を入力してください"});
+  await pool.query("CREATE TABLE IF NOT EXISTS community_posts(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,body TEXT NOT NULL,options TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  const r=await pool.query("INSERT INTO community_posts(id,user_id,body,options) VALUES($1,$2,$3,$4) RETURNING id,body,options,created_at AS \"createdAt\"",[id(),req.session.uid,body,JSON.stringify(poll)]);
+  res.json({post:r.rows[0]});
+});
+app.get("/api/community",login,async(req,res)=>{
+  if(!useDB)return res.json({posts:[]});
+  await pool.query("CREATE TABLE IF NOT EXISTS community_posts(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,body TEXT NOT NULL,options TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  const r=await pool.query("SELECT c.id,c.body,c.options,c.created_at AS \"createdAt\",u.username FROM community_posts c JOIN users u ON u.id=c.user_id ORDER BY c.created_at DESC LIMIT 100");res.json({posts:r.rows});
+});
+app.post("/api/live/start",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"ライブ配信にはデータベースが必要です"});
+  const room=id();const title=String(req.body.title||"NOVA HUB ライブ").trim().slice(0,120);
+  const postId=id();
+  await pool.query("INSERT INTO posts(id,title,description,type,author,author_id,file_url,file_urls,comments_enabled,views_count,html_content,created_at,visibility,live_room) SELECT $1,$2,$3,'video',u.username,u.id,NULL,'[]',true,0,NULL,NOW(),'public',$4 FROM users u WHERE u.id=$5",[postId,title,String(req.body.description||""),room,req.session.uid]);
+  res.json({room,postId});
+});
+app.post("/api/live/end",login,async(req,res)=>{
+  if(!useDB)return res.json({ok:true});
+  await pool.query("UPDATE posts SET live_room=NULL,description=description||'\n\n【配信終了】' WHERE live_room=$1 AND author_id=$2",[req.body.room,req.session.uid]);res.json({ok:true});
+});
+app.get("/api/live/:room",login,async(req,res)=>{
+  if(!useDB)return res.status(404).json({error:"ライブがありません"});
+  const r=await pool.query("SELECT id,title,author,live_room AS \"room\",description,views_count AS \"viewsCount\" FROM posts WHERE live_room=$1",[req.params.room]);
+  if(!r.rowCount)return res.status(404).json({error:"ライブは終了しています"});res.json({live:r.rows[0]});
+});
+
 app.get("/game/:id",async(req,res)=>{
   try{
     const ps=await getPosts();
@@ -761,4 +805,19 @@ app.delete("/api/admin/posts/:id",admin,async(req,res)=>{
   res.json({ok:true});
 });
 
-initDB().then(()=>app.listen(PORT,()=>console.log("NOVA HUB listening on "+PORT))).catch(err=>{console.error(err);process.exit(1)});
+const server=http.createServer(app);
+const liveWss=new WebSocket.Server({noServer:true});
+const liveRooms=new Map();
+server.on("upgrade",(req,socket,head)=>{
+  const m=req.url.match(/^\/ws\/live\/([^?]+)/);
+  if(!m)return socket.destroy();
+  liveWss.handleUpgrade(req,socket,head,ws=>{ws.room=m[1];ws.id=id();ws.role="viewer";liveWss.emit("connection",ws,req);});
+});
+liveWss.on("connection",(ws)=>{
+  const room=ws.room;
+  if(!liveRooms.has(room))liveRooms.set(room,new Set());
+  const peers=liveRooms.get(room);peers.add(ws);
+  ws.on("message",raw=>{let msg;try{msg=JSON.parse(raw.toString())}catch{return}if(msg.type==="host")ws.role="host";for(const peer of peers){if(peer!==ws&&peer.readyState===WebSocket.OPEN)peer.send(JSON.stringify({...msg,from:ws.id}));}});
+  ws.on("close",()=>{peers.delete(ws);if(!peers.size)liveRooms.delete(room);});
+});
+initDB().then(()=>server.listen(PORT,()=>console.log("NOVA HUB listening on "+PORT))).catch(err=>{console.error(err);process.exit(1)});
