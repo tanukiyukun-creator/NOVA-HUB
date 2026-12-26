@@ -705,7 +705,6 @@ async function featureOpen(kind){
       $("activeLives").querySelectorAll("[data-live-room]").forEach(function(b){b.onclick=function(){var live=ld.lives.find(function(x){return String(x.room)===String(b.dataset.liveRoom)});if(live)openLiveViewer({id:live.id,title:live.title,author:live.author,liveRoom:live.room,description:live.description,viewsCount:live.viewsCount});};});
     }catch(e){$("activeLives").textContent="ライブ一覧を取得できませんでした: "+e.message;}
   }
-  }
 }
 let liveCaptureMode="camera";
 async function startLive(){
