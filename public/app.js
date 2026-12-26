@@ -215,6 +215,7 @@ async function openWork(id,type){
           '<button data-react="like">👍 '+Number(p.likes||0)+'</button>'+
           '<button data-react="dislike">👎 '+Number(p.dislikes||0)+'</button>'+
           '<button data-save="1">🔖 '+(p.saved?"保存済み":"後で見る")+'</button>'+
+          '<button data-playlist-add="1">📚 プレイリストに追加</button>'+
           '<button data-share="1">↗ 共有</button>'+
           '<button data-queue="1">＋ キュー</button>'+
           '<button data-not-interested="1">⋯ 興味なし</button>'+
@@ -364,6 +365,21 @@ async function openWork(id,type){
   if(saveBtn)saveBtn.addEventListener("click",async function(){
     var r=await api("/api/posts/"+encodeURIComponent(id)+"/save",{method:"POST"});
     p.saved=r.saved;render();openWork(id,type);
+  });
+  var playlistBtn=body.querySelector("[data-playlist-add]");
+  if(playlistBtn)playlistBtn.addEventListener("click",async function(){
+    try{
+      var d=await api("/api/playlists");
+      var names=d.playlists||[];
+      if(!names.length){alert("プレイリストがありません。先に「メニュー → プレイリスト」から作成してください。");return;}
+      var options=names.map(function(x,i){return (i+1)+": "+x.name;}).join("\n");
+      var answer=prompt("追加するプレイリスト番号を入力してください。\n\n"+options);
+      if(answer===null)return;
+      var n=Number(answer)-1;
+      if(!Number.isInteger(n)||!names[n]){alert("番号が正しくありません。");return;}
+      await api("/api/playlists/"+encodeURIComponent(names[n].id)+"/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({postId:id})});
+      playlistBtn.textContent="✓ プレイリストに追加済み";
+    }catch(e){alert("プレイリストに追加できませんでした: "+e.message);}
   });
   var send=body.querySelector("#commentSend");
   if(send)send.addEventListener("click",async function(){
@@ -646,10 +662,18 @@ async function featureOpen(kind){
           try{
             var d=await api("/api/playlists/"+encodeURIComponent(btn.dataset.pid));
             $("featureList").innerHTML=d.posts.length?d.posts.map(function(p){
-              return "<button type='button' class='featurePost' data-pidwork='"+esc(p.id)+"' data-pidtype='"+esc(p.type)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.viewsCount||0)+"</small></button>";
+              return "<div class='featureItem'><button type='button' class='featurePost' data-pidwork='"+esc(p.id)+"' data-pidtype='"+esc(p.type)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.viewsCount||0)+"</small></button><button type='button' data-remove-playlist='"+esc(btn.dataset.pid)+"' data-remove-post='"+esc(p.id)+"'>削除</button></div>";
             }).join(""):"<p class='muted'>このプレイリストは空です。</p>";
             $("featureList").querySelectorAll("[data-pidwork]").forEach(function(x){
               x.onclick=function(){openWork(x.dataset.pidwork,x.dataset.pidtype);};
+            });
+            $("featureList").querySelectorAll("[data-remove-playlist]").forEach(function(x){
+              x.onclick=async function(){
+                try{
+                  await api("/api/playlists/"+encodeURIComponent(x.dataset.removePlaylist)+"/items/"+encodeURIComponent(x.dataset.removePost),{method:"DELETE"});
+                  btn.click();
+                }catch(e){alert("削除できませんでした: "+e.message);}
+              };
             });
           }catch(e){$("featureList").textContent=e.message;}
         };
