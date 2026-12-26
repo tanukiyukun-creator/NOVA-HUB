@@ -735,7 +735,7 @@ async function startLive(){
     window.__novaLive={room:d.room,ws:ws,stream:stream,peers:peers,postId:d.postId};
     ws.onclose=function(){};
     $("liveStart").textContent="⏹ 配信を終了";
-    $("liveStart").onclick=async function(){for(var k in peers)try{peers[k].close()}catch(e){}stream.getTracks().forEach(t=>t.stop());try{ws.close()}catch(e){}await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});featureOpen("live");};
+    $("liveStart").onclick=async function(){for(var k in peers)try{peers[k].close()}catch(e){}stream.getTracks().forEach(t=>t.stop());try{ws.close()}catch(e){}await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});try{await api("/api/posts/"+encodeURIComponent(d.postId),{method:"DELETE"});}catch(e){console.error("live post cleanup error:",e);}window.__novaLive=null;await load();featureOpen("live");};
   }catch(e){msg.textContent="ライブを開始できませんでした: "+e.message}
 }
 async function openLiveViewer(p){
