@@ -195,6 +195,10 @@ const admin=async(req,res,next)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
   if(!u||u.role!=="superadmin")return res.status(403).json({error:"スーパーAdmin権限が必要です"});
+  if(u.banned){
+    req.session.destroy(()=>{});
+    return res.status(403).json({error:"このアカウントはBANされています",banReason:u.banReason||""});
+  }
   next();
 };
 
