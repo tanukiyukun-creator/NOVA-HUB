@@ -212,6 +212,10 @@ async function openWork(id,type){
           '<button data-react="like">👍 '+Number(p.likes||0)+'</button>'+
           '<button data-react="dislike">👎 '+Number(p.dislikes||0)+'</button>'+
           '<button data-save="1">🔖 '+(p.saved?"保存済み":"後で見る")+'</button>'+
+          '<button data-share="1">↗ 共有</button>'+
+          '<button data-queue="1">＋ キュー</button>'+
+          '<button data-not-interested="1">⋯ 興味なし</button>'+
+          (type==="video" ? '<button data-pip="1">▣ PiP</button><select id="playbackSpeed" class="viewerSpeed" aria-label="再生速度"><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select><button data-autoplay="1">自動再生: '+(localStorage.getItem("novaAutoplay")!=="off"?"ON":"OFF")+'</button>' : '')+
           '<span class="viewerStats">👁 '+Number(p.viewsCount||0)+' 回視聴</span>'+
         '</div>'+
         '<div class="viewerDescription"><b>作品について</b><p>'+esc(p.description||"説明はありません。")+'</p></div>'+
@@ -311,6 +315,20 @@ async function openWork(id,type){
       }catch(e){}
     });
   });
+  var followBtn=body.querySelector(".viewerSubscribe");
+  if(followBtn){
+    api("/api/channel/"+encodeURIComponent(p.author)).then(function(d){
+      followBtn.textContent=d.channel&&d.channel.subscribed?"✓ フォロー中":"＋ フォロー";
+    }).catch(function(){});
+    followBtn.addEventListener("click",async function(){
+      if(!me){show("auth");return;}
+      if(!p.authorId)return;
+      try{
+        var d=await api("/api/users/"+encodeURIComponent(p.authorId)+"/subscribe",{method:"POST"});
+        followBtn.textContent=d.subscribed?"✓ フォロー中":"＋ フォロー";
+      }catch(e){alert(e.message);}
+    });
+  }
   var shareBtn=body.querySelector("[data-share]");if(shareBtn)shareBtn.addEventListener("click",async function(){try{await navigator.clipboard.writeText(location.origin+"/?work="+encodeURIComponent(id));shareBtn.textContent="✓ URLをコピー"}catch(e){shareBtn.textContent="共有できませんでした"}});
   var niBtn=body.querySelector("[data-not-interested]");if(niBtn)niBtn.addEventListener("click",async function(){await api("/api/posts/"+encodeURIComponent(id)+"/not-interested",{method:"POST"}).catch(()=>{});closeWork();await load();});
   var queueBtn=body.querySelector("[data-queue]");if(queueBtn)queueBtn.addEventListener("click",function(){try{var q=JSON.parse(localStorage.getItem("novaQueue")||"[]");if(!q.includes(id))q.push(id);localStorage.setItem("novaQueue",JSON.stringify(q));queueBtn.textContent="✓ キュー追加済み"}catch(e){}});
@@ -474,7 +492,18 @@ document.addEventListener("DOMContentLoaded",function(){
   
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
-  loadMe().then(function(){show(me?"home":"auth");if(me)loadProfile();});
+  loadMe().then(async function(){
+    show(me?"home":"auth");
+    if(me){
+      await load();
+      loadProfile();
+      var sharedWork=new URLSearchParams(location.search).get("work");
+      if(sharedWork){
+        var shared=posts.find(function(x){return String(x.id)===String(sharedWork);});
+        if(shared)openWork(shared.id,shared.type);
+      }
+    }
+  });
 });
 
 async function loadProfile(){
@@ -534,10 +563,17 @@ async function featureOpen(kind){
     try{var d=await api("/api/notifications");$("featureList").innerHTML=d.notifications.length?d.notifications.map(function(n){return "<div class='featureItem'><b>"+esc(n.title)+"</b><p>"+esc(n.body)+"</p><small>"+esc(n.createdAt||"")+"</small></div>"}).join(""):"<p class='muted'>通知はありません。</p>";await api("/api/notifications/read",{method:"POST"});}catch(e){$("featureList").textContent=e.message}
   }else if(kind==="history"){
     var b=feature("再生履歴","<div class='featureActions'><button id='clearHistory'>履歴をすべて削除</button></div><div id='featureList'>読み込み中…</div>");
-    try{var d=await api("/api/history");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<button class='featurePost' data-fid='"+esc(p.id)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.viewsCount||0)+"</small></button>"}).join(""):"<p class='muted'>再生履歴はありません。</p>";$("featureList").querySelectorAll("[data-fid]").forEach(function(x){x.onclick=function(){openWork(x.dataset.fid);}});$("clearHistory").onclick=async function(){await api("/api/history",{method:"DELETE"});featureOpen("history")}}catch(e){$("featureList").textContent=e.message}
+    try{var d=await api("/api/history");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<button class='featurePost' data-fid='"+esc(p.id)+"' data-ftype='"+esc(p.type)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.viewsCount||0)+"</small></button>"}).join(""):"<p class='muted'>再生履歴はありません。</p>";$("featureList").querySelectorAll("[data-fid]").forEach(function(x){x.onclick=function(){openWork(x.dataset.fid,x.dataset.ftype);}});$("clearHistory").onclick=async function(){await api("/api/history",{method:"DELETE"});featureOpen("history")}}catch(e){$("featureList").textContent=e.message}
   }else if(kind==="playlists"){
     var b=feature("プレイリスト","<div class='featureActions'><input id='playlistName' placeholder='新しいプレイリスト名'><button id='playlistCreate'>作成</button></div><div id='featureList'>読み込み中…</div>");
-    try{var d=await api("/api/playlists");$("featureList").innerHTML=d.playlists.length?d.playlists.map(function(p){return "<div class='featureItem'><b>"+esc(p.name)+"</b><button data-pid='"+esc(p.id)+"'>開く</button></div>"}).join(""):"<p class='muted'>プレイリストはありません。</p>";$("playlistCreate").onclick=async function(){var n=$("playlistName").value.trim();if(!n)return;await api("/api/playlists",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,isPublic:false})});featureOpen("playlists")}}catch(e){$("featureList").textContent=e.message}
+    try{var d=await api("/api/playlists");$("featureList").innerHTML=d.playlists.length?d.playlists.map(function(p){return "<div class='featureItem'><b>"+esc(p.name)+"</b><button data-pid='"+esc(p.id)+"'>開く</button></div>"}).join(""):"<p class='muted'>プレイリストはありません。</p>";$("playlistCreate").onclick=async function(){var n=$("playlistName").value.trim();if(!n)return;await api("/api/playlists",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,isPublic:false})});featureOpen("playlists")};
+      $("featureList").querySelectorAll("[data-pid]").forEach(function(btn){btn.onclick=async function(){
+        try{
+          var d=await api("/api/playlists/"+encodeURIComponent(btn.dataset.pid));
+          $("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<button class='featurePost' data-pidwork='"+esc(p.id)+"' data-pidtype='"+esc(p.type)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.views_count||p.viewsCount||0)+"</small></button>"}).join(""):"<p class='muted'>このプレイリストは空です。</p>";
+          $("featureList").querySelectorAll("[data-pidwork]").forEach(function(x){x.onclick=function(){openWork(x.dataset.pidwork,x.dataset.pidtype);}});
+        }catch(e){$("featureList").textContent=e.message;}
+      });}catch(e){$("featureList").textContent=e.message}
   }else if(kind==="community"){
     var b=feature("コミュニティ","<textarea id='communityBody' maxlength='2000' placeholder='コミュニティ投稿を書く'></textarea><input id='poll1' placeholder='投票項目1（任意）'><input id='poll2' placeholder='投票項目2（任意）'><button id='communitySend' class='primary'>投稿</button><hr><div id='featureList'>読み込み中…</div>");
     try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
