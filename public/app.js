@@ -167,6 +167,7 @@ function esc(s){
 async function openWork(id,type){
   var modal=$("viewerModal"),title=$("viewerTitle"),body=$("viewerBody");
   var p=posts.find(function(x){return String(x.id)===String(id);}); if(!p)return;
+  if(p.liveRoom){openLiveViewer(p);return;}
   title.textContent=p.title;
   var urls=fileUrls(p);
   var url=mediaUrl(p,0);
@@ -294,7 +295,7 @@ async function openWork(id,type){
         });
     }
   }
-  try{await api("/api/posts/"+encodeURIComponent(id)+"/view");p.viewsCount=Number(p.viewsCount||0)+1;}catch(e){}
+  try{await api("/api/posts/"+encodeURIComponent(id)+"/view");p.viewsCount=Number(p.viewsCount||0)+1;await api("/api/posts/"+encodeURIComponent(id)+"/history",{method:"POST"});}catch(e){}
   if(p.commentsEnabled!==false)loadComments(id);
 
   body.querySelectorAll("[data-react]").forEach(function(b){
@@ -411,6 +412,7 @@ document.addEventListener("DOMContentLoaded",function(){
   if(menuButton)menuButton.addEventListener("click",function(){if(me)$("sideMenu").classList.remove("hidden");else show("auth");});
   if($("sideMenuClose"))$("sideMenuClose").addEventListener("click",closeMenu);
   if($("sideMenuBackdrop"))$("sideMenuBackdrop").addEventListener("click",closeMenu);
+  document.querySelectorAll("[data-feature]").forEach(function(b){b.addEventListener("click",function(){featureOpen(b.getAttribute("data-feature"));});});
   document.querySelectorAll("[data-menu]").forEach(function(b){b.addEventListener("click",async function(){
     var action=b.getAttribute("data-menu");
     if(action==="logout"){await api("/api/logout",{method:"POST"});me=null;update();closeMenu();show("auth");return;}
@@ -498,4 +500,82 @@ async function saveProfile(){
     msg.textContent="保存しました！";
     await load();
   }catch(e){msg.textContent="保存できませんでした: "+e.message;}
+}
+
+
+/* ===== NOVA HUB: YouTube-like feature pack ===== */
+let featureBox=null;
+function ensureFeatureBox(){
+  if(featureBox)return featureBox;
+  featureBox=document.createElement("section");
+  featureBox.id="featureBox";
+  featureBox.className="card featureBox hidden";
+  featureBox.innerHTML='<div class="featureHead"><button id="featureBack" type="button">‹ 戻る</button><h2 id="featureTitle">機能</h2></div><div id="featureContent"></div>';
+  document.querySelector(".appLayout main").appendChild(featureBox);
+  $("featureBack").addEventListener("click",function(){featureBox.classList.add("hidden");show("home");});
+  return featureBox;
+}
+function feature(title,html){
+  var b=ensureFeatureBox();$("featureTitle").textContent=title;$("featureContent").innerHTML=html;
+  ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden")});
+  b.classList.remove("hidden");closeMenu();return b;
+}
+async function featureOpen(kind){
+  if(!me){show("auth");return;}
+  if(kind==="notifications"){
+    var b=feature("通知","<p class='muted'>チャンネル登録やライブ開始などの通知。</p><div id='featureList'>読み込み中…</div>");
+    try{var d=await api("/api/notifications");$("featureList").innerHTML=d.notifications.length?d.notifications.map(function(n){return "<div class='featureItem'><b>"+esc(n.title)+"</b><p>"+esc(n.body)+"</p><small>"+esc(n.createdAt||"")+"</small></div>"}).join(""):"<p class='muted'>通知はありません。</p>";await api("/api/notifications/read",{method:"POST"});}catch(e){$("featureList").textContent=e.message}
+  }else if(kind==="history"){
+    var b=feature("再生履歴","<div class='featureActions'><button id='clearHistory'>履歴をすべて削除</button></div><div id='featureList'>読み込み中…</div>");
+    try{var d=await api("/api/history");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<button class='featurePost' data-fid='"+esc(p.id)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.viewsCount||0)+"</small></button>"}).join(""):"<p class='muted'>再生履歴はありません。</p>";$("featureList").querySelectorAll("[data-fid]").forEach(function(x){x.onclick=function(){openWork(x.dataset.fid);}});$("clearHistory").onclick=async function(){await api("/api/history",{method:"DELETE"});featureOpen("history")}}catch(e){$("featureList").textContent=e.message}
+  }else if(kind==="playlists"){
+    var b=feature("プレイリスト","<div class='featureActions'><input id='playlistName' placeholder='新しいプレイリスト名'><button id='playlistCreate'>作成</button></div><div id='featureList'>読み込み中…</div>");
+    try{var d=await api("/api/playlists");$("featureList").innerHTML=d.playlists.length?d.playlists.map(function(p){return "<div class='featureItem'><b>"+esc(p.name)+"</b><button data-pid='"+esc(p.id)+"'>開く</button></div>"}).join(""):"<p class='muted'>プレイリストはありません。</p>";$("playlistCreate").onclick=async function(){var n=$("playlistName").value.trim();if(!n)return;await api("/api/playlists",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,isPublic:false})});featureOpen("playlists")}}catch(e){$("featureList").textContent=e.message}
+  }else if(kind==="community"){
+    var b=feature("コミュニティ","<textarea id='communityBody' maxlength='2000' placeholder='コミュニティ投稿を書く'></textarea><input id='poll1' placeholder='投票項目1（任意）'><input id='poll2' placeholder='投票項目2（任意）'><button id='communitySend' class='primary'>投稿</button><hr><div id='featureList'>読み込み中…</div>");
+    try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
+    $("communitySend").onclick=async function(){var opts=[$("poll1").value,$("poll2").value].filter(Boolean);await api("/api/community",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("communityBody").value,options:opts})});featureOpen("community")}
+  }else if(kind==="live"){
+    feature("ライブ配信",'<div class="liveStudio"><p class="muted">ブラウザのカメラ・マイクを使って配信できます。公開範囲と周囲の人への配慮を確認してから開始してください。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video></div>');
+    $("liveStart").onclick=startLive;
+  }
+}
+async function startLive(){
+  var msg=$("liveMsg"),title=$("liveTitle").value.trim()||"NOVA HUB ライブ";
+  try{
+    var stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    var d=await api("/api/live/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title,description:$("liveDesc").value})});
+    $("livePreview").srcObject=stream;msg.textContent="配信中…";
+    var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room));
+    var peers={};
+    ws.onopen=function(){ws.send(JSON.stringify({type:"host"}));};
+    ws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch{return};if(m.type==="join"){makeHostPeer(m.from)}else if(m.type==="answer"&&peers[m.from])peers[m.from].setRemoteDescription(m.sdp).catch(()=>{});else if(m.type==="ice"&&peers[m.from])peers[m.from].addIceCandidate(m.candidate).catch(()=>{});};
+    async function makeHostPeer(pid){
+      var pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});peers[pid]=pc;
+      stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+      pc.onicecandidate=function(e){if(e.candidate)ws.send(JSON.stringify({type:"ice",candidate:e.candidate,to:pid}))};
+      var offer=await pc.createOffer();await pc.setLocalDescription(offer);ws.send(JSON.stringify({type:"offer",sdp:offer,to:pid}));
+    }
+    window.__novaLive={room:d.room,ws:ws,stream:stream,peers:peers,postId:d.postId};
+    ws.onclose=function(){};
+    $("liveStart").textContent="⏹ 配信を終了";
+    $("liveStart").onclick=async function(){for(var k in peers)try{peers[k].close()}catch(e){}stream.getTracks().forEach(t=>t.stop());try{ws.close()}catch(e){}await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});featureOpen("live");};
+  }catch(e){msg.textContent="ライブを開始できませんでした: "+e.message}
+}
+async function openLiveViewer(p){
+  var modal=$("viewerModal"),body=$("viewerBody"),title=$("viewerTitle");
+  title.textContent=p.title;
+  body.innerHTML='<div class="liveViewer"><video id="liveRemote" autoplay playsinline controls></video><div class="liveBadge">🔴 LIVE</div><div class="liveChat"><h3>ライブ</h3><div id="liveChatList"></div><div><input id="liveChatInput" maxlength="200" placeholder="メッセージ"><button id="liveChatSend">送信</button></div></div></div>';
+  modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
+  var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(p.liveRoom));
+  var pc=null;
+  ws.onopen=function(){ws.send(JSON.stringify({type:"join"}));};
+  ws.onmessage=async function(ev){var m;try{m=JSON.parse(ev.data)}catch{return};
+    if(m.type==="offer"){pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});pc.ontrack=function(e){$("liveRemote").srcObject=e.streams[0]};pc.onicecandidate=function(e){if(e.candidate)ws.send(JSON.stringify({type:"ice",candidate:e.candidate,to:m.from}))};await pc.setRemoteDescription(m.sdp);var a=await pc.createAnswer();await pc.setLocalDescription(a);ws.send(JSON.stringify({type:"answer",sdp:a,to:m.from}));}
+    else if(m.type==="ice"&&pc)pc.addIceCandidate(m.candidate).catch(()=>{});
+    else if(m.type==="chat")$("liveChatList").insertAdjacentHTML("beforeend","<div><b>@"+esc(m.user||"user")+"</b> "+esc(m.text||"")+"</div>");
+  };
+  $("liveChatSend").onclick=function(){var i=$("liveChatInput");if(!i.value.trim())return;ws.send(JSON.stringify({type:"chat",user:me.username,text:i.value.trim()}));i.value=""};
+  try{await api("/api/posts/"+encodeURIComponent(p.id)+"/view");await api("/api/posts/"+encodeURIComponent(p.id)+"/history",{method:"POST"})}catch(e){}
+  $("viewerBack").onclick=function(){try{ws.close();if(pc)pc.close()}catch(e){}closeWork()};
 }
