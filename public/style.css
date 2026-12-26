@@ -404,3 +404,7 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
   .viewerModal .commentForm{grid-template-columns:minmax(0,1fr) 60px!important;gap:6px!important}
   .viewerModal .commentForm button{width:60px!important;max-width:60px!important}
 }
+
+
+/* Superadmin user management */
+.adminUserCard{display:grid;gap:12px;margin:10px 0}.adminPerms{display:flex;flex-wrap:wrap;gap:8px}.adminPerm{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #303a4d;border-radius:9px;background:#111824;color:#ddd;font-size:12px}.adminPerm input{width:auto;margin:0}.adminUserActions{display:flex;flex-wrap:wrap;gap:8px}.adminAction{padding:8px 12px}.adminAction.danger{border-color:#6b2d38;background:#241217;color:#ffb6c0}.adminBanReason{color:#ffb6c0}.adminUserCard .meta{margin-left:6px}
