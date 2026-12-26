@@ -432,7 +432,14 @@ app.post("/api/playlists/:id/items",login,async(req,res)=>{
   const own=await pool.query("SELECT 1 FROM playlists WHERE id=$1 AND user_id=$2",[req.params.id,req.session.uid]);if(!own.rowCount)return res.status(404).json({error:"プレイリストがありません"});
   await pool.query("INSERT INTO playlist_items(playlist_id,post_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.body.postId]);res.json({ok:true});
 });
-app.delete("/api/playlists/:id/items/:postId",login,async(req,res)=>{\n  if(!useDB)return res.status(503).json({error:"データベースが必要です"});\n  const own=await pool.query("SELECT 1 FROM playlists WHERE id=$1 AND user_id=$2",[req.params.id,req.session.uid]);\n  if(!own.rowCount)return res.status(404).json({error:"プレイリストがありません"});\n  await pool.query("DELETE FROM playlist_items WHERE playlist_id=$1 AND post_id=$2",[req.params.id,req.params.postId]);\n  res.json({ok:true});\n});\napp.get("/api/playlists/:id",login,async(req,res)=>{
+app.delete("/api/playlists/:id/items/:postId",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const own=await pool.query("SELECT 1 FROM playlists WHERE id=$1 AND user_id=$2",[req.params.id,req.session.uid]);
+  if(!own.rowCount)return res.status(404).json({error:"プレイリストがありません"});
+  await pool.query("DELETE FROM playlist_items WHERE playlist_id=$1 AND post_id=$2",[req.params.id,req.params.postId]);
+  res.json({ok:true});
+});
+app.get("/api/playlists/:id",login,async(req,res)=>{
   if(!useDB)return res.json({posts:[]});
   const own=await pool.query("SELECT 1 FROM playlists WHERE id=$1 AND user_id=$2",[req.params.id,req.session.uid]);if(!own.rowCount)return res.status(404).json({error:"プレイリストがありません"});
   const r=await pool.query("SELECT p.* FROM playlist_items i JOIN posts p ON p.id=i.post_id WHERE i.playlist_id=$1 ORDER BY i.position,i.created_at",[req.params.id]);res.json({posts:r.rows});
