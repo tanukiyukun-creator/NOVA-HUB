@@ -718,37 +718,121 @@ async function startLive(){
       stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
     }
     var d=await api("/api/live/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title,description:$("liveDesc").value})});
-    $("livePreview").srcObject=stream;msg.textContent="配信中…";
+    $("livePreview").srcObject=stream;
+    msg.textContent="配信中…";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room));
     var peers={};
+    var iceServers=[
+      {urls:"stun:stun.l.google.com:19302"},
+      {urls:"stun:stun1.l.google.com:19302"},
+      {urls:"stun:stun.cloudflare.com:3478"}
+    ];
     ws.onopen=function(){ws.send(JSON.stringify({type:"host"}));};
-    ws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch{return};if(m.type==="join"){makeHostPeer(m.from)}else if(m.type==="answer"&&peers[m.from])peers[m.from].setRemoteDescription(m.sdp).catch(()=>{});else if(m.type==="ice"&&peers[m.from])peers[m.from].addIceCandidate(m.candidate).catch(()=>{});};
+    ws.onmessage=function(ev){
+      var m;try{m=JSON.parse(ev.data)}catch{return};
+      if(m.type==="join")makeHostPeer(m.from);
+      else if(m.type==="answer"&&peers[m.from]){
+        peers[m.from].setRemoteDescription(m.sdp).catch(function(e){console.error("answer",e);});
+      }else if(m.type==="ice"&&peers[m.from]){
+        var pc=peers[m.from];
+        if(pc.remoteDescription)pc.addIceCandidate(m.candidate).catch(function(){});
+        else (pc._pendingIce||(pc._pendingIce=[])).push(m.candidate);
+      }
+    };
     async function makeHostPeer(pid){
-      var pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});peers[pid]=pc;
-      stream.getTracks().forEach(t=>pc.addTrack(t,stream));
-      pc.onicecandidate=function(e){if(e.candidate)ws.send(JSON.stringify({type:"ice",candidate:e.candidate,to:pid}))};
-      var offer=await pc.createOffer();await pc.setLocalDescription(offer);ws.send(JSON.stringify({type:"offer",sdp:offer,to:pid}));
+      if(peers[pid])try{peers[pid].close()}catch(e){}
+      var pc=new RTCPeerConnection({iceServers:iceServers});
+      peers[pid]=pc;
+      stream.getTracks().forEach(function(t){pc.addTrack(t,stream);});
+      pc.onicecandidate=function(e){if(e.candidate&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"ice",candidate:e.candidate,to:pid}));};
+      pc.onconnectionstatechange=function(){
+        if(pc.connectionState==="connected")msg.textContent="🔴 配信中（視聴者と接続済み）";
+        if(pc.connectionState==="failed")msg.textContent="🔴 配信中（視聴者との接続に失敗しました）";
+      };
+      var offer=await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"offer",sdp:pc.localDescription,to:pid}));
     }
     window.__novaLive={room:d.room,ws:ws,stream:stream,peers:peers,postId:d.postId};
     ws.onclose=function(){};
     $("liveStart").textContent="⏹ 配信を終了";
-    $("liveStart").onclick=async function(){for(var k in peers)try{peers[k].close()}catch(e){}stream.getTracks().forEach(t=>t.stop());try{ws.close()}catch(e){}await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});try{await api("/api/posts/"+encodeURIComponent(d.postId),{method:"DELETE"});}catch(e){console.error("live post cleanup error:",e);}window.__novaLive=null;await load();featureOpen("live");};
-  }catch(e){msg.textContent="ライブを開始できませんでした: "+e.message}
+    $("liveStart").onclick=async function(){
+      for(var k in peers)try{peers[k].close()}catch(e){}
+      stream.getTracks().forEach(function(t){t.stop();});
+      try{ws.close()}catch(e){}
+      await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});
+      try{await api("/api/posts/"+encodeURIComponent(d.postId),{method:"DELETE"});}catch(e){console.error("live post cleanup error:",e);}
+      window.__novaLive=null;
+      await load();
+      featureOpen("live");
+    };
+  }catch(e){msg.textContent="ライブを開始できませんでした: "+e.message;}
 }
 async function openLiveViewer(p){
   var modal=$("viewerModal"),body=$("viewerBody"),title=$("viewerTitle");
   title.textContent=p.title;
-  body.innerHTML='<div class="liveViewer"><video id="liveRemote" autoplay playsinline controls></video><div class="liveBadge">🔴 LIVE</div><div class="liveChat"><h3>ライブ</h3><div id="liveChatList"></div><div><input id="liveChatInput" maxlength="200" placeholder="メッセージ"><button id="liveChatSend">送信</button></div></div></div>';
+  body.innerHTML='<div class="liveViewer"><video id="liveRemote" autoplay playsinline controls></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div><div class="liveChat"><h3>ライブ</h3><div id="liveChatList"></div><div><input id="liveChatInput" maxlength="200" placeholder="メッセージ"><button id="liveChatSend">送信</button></div></div></div>';
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
+  var remote=$("liveRemote"),status=$("liveConnectionStatus");
   var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(p.liveRoom));
-  var pc=null;
-  ws.onopen=function(){ws.send(JSON.stringify({type:"join"}));};
-  ws.onmessage=async function(ev){var m;try{m=JSON.parse(ev.data)}catch{return};
-    if(m.type==="offer"){pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});pc.ontrack=function(e){$("liveRemote").srcObject=e.streams[0]};pc.onicecandidate=function(e){if(e.candidate)ws.send(JSON.stringify({type:"ice",candidate:e.candidate,to:m.from}))};await pc.setRemoteDescription(m.sdp);var a=await pc.createAnswer();await pc.setLocalDescription(a);ws.send(JSON.stringify({type:"answer",sdp:a,to:m.from}));}
-    else if(m.type==="ice"&&pc)pc.addIceCandidate(m.candidate).catch(()=>{});
-    else if(m.type==="chat")$("liveChatList").insertAdjacentHTML("beforeend","<div><b>@"+esc(m.user||"user")+"</b> "+esc(m.text||"")+"</div>");
+  var pc=null,remoteDescriptionSet=false,pendingIce=[];
+  var iceServers=[
+    {urls:"stun:stun.l.google.com:19302"},
+    {urls:"stun:stun1.l.google.com:19302"},
+    {urls:"stun:stun.cloudflare.com:3478"}
+  ];
+  function addPendingIce(){
+    if(!pc||!remoteDescriptionSet)return;
+    var list=pendingIce.splice(0);
+    list.forEach(function(c){pc.addIceCandidate(c).catch(function(){});});
+  }
+  ws.onopen=function(){
+    status.textContent="🔴 配信を探しています…";
+    ws.send(JSON.stringify({type:"join"}));
   };
-  $("liveChatSend").onclick=function(){var i=$("liveChatInput");if(!i.value.trim())return;ws.send(JSON.stringify({type:"chat",user:me.username,text:i.value.trim()}));i.value=""};
-  try{await api("/api/posts/"+encodeURIComponent(p.id)+"/view");await api("/api/posts/"+encodeURIComponent(p.id)+"/history",{method:"POST"})}catch(e){}
-  $("viewerBack").onclick=function(){try{ws.close();if(pc)pc.close()}catch(e){}closeWork()};
+  ws.onmessage=async function(ev){
+    var m;try{m=JSON.parse(ev.data)}catch{return};
+    if(m.type==="offer"){
+      try{
+        if(pc)try{pc.close()}catch(e){}
+        pc=new RTCPeerConnection({iceServers:iceServers});
+        remoteDescriptionSet=false;
+        pendingIce=[];
+        pc.ontrack=function(e){
+          var stream=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);
+          remote.srcObject=stream;
+          status.textContent="🔴 LIVE";
+          var play=remote.play();
+          if(play&&play.catch)play.catch(function(){});
+        };
+        pc.onicecandidate=function(e){
+          if(e.candidate&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"ice",candidate:e.candidate,to:m.from}));
+        };
+        pc.onconnectionstatechange=function(){
+          if(pc.connectionState==="connected")status.textContent="🔴 LIVE";
+          else if(pc.connectionState==="connecting")status.textContent="🔴 接続中…";
+          else if(pc.connectionState==="failed")status.textContent="⚠️ 接続できませんでした";
+          else if(pc.connectionState==="disconnected")status.textContent="⚠️ 接続が切れました";
+        };
+        await pc.setRemoteDescription(m.sdp);
+        remoteDescriptionSet=true;
+        addPendingIce();
+        var a=await pc.createAnswer();
+        await pc.setLocalDescription(a);
+        ws.send(JSON.stringify({type:"answer",sdp:pc.localDescription,to:m.from}));
+      }catch(e){
+        console.error("live viewer negotiation",e);
+        status.textContent="⚠️ ライブに接続できませんでした";
+      }
+    }else if(m.type==="ice"){
+      if(pc&&remoteDescriptionSet)pc.addIceCandidate(m.candidate).catch(function(){});
+      else pendingIce.push(m.candidate);
+    }else if(m.type==="chat"){
+      $("liveChatList").insertAdjacentHTML("beforeend","<div><b>@"+esc(m.user||"user")+"</b> "+esc(m.text||"")+"</div>");
+    }
+  };
+  ws.onerror=function(){status.textContent="⚠️ ライブ通信に接続できませんでした";};
+  $("liveChatSend").onclick=function(){var i=$("liveChatInput");if(!i.value.trim())return;ws.send(JSON.stringify({type:"chat",user:me.username,text:i.value.trim()}));i.value="";};
+  try{await api("/api/posts/"+encodeURIComponent(p.id)+"/view");await api("/api/posts/"+encodeURIComponent(p.id)+"/history",{method:"POST"});}catch(e){}
+  $("viewerBack").onclick=function(){try{ws.close();if(pc)pc.close();}catch(e){}closeWork();};
 }
