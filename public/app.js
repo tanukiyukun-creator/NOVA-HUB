@@ -566,14 +566,30 @@ async function featureOpen(kind){
     try{var d=await api("/api/history");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<button class='featurePost' data-fid='"+esc(p.id)+"' data-ftype='"+esc(p.type)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.viewsCount||0)+"</small></button>"}).join(""):"<p class='muted'>再生履歴はありません。</p>";$("featureList").querySelectorAll("[data-fid]").forEach(function(x){x.onclick=function(){openWork(x.dataset.fid,x.dataset.ftype);}});$("clearHistory").onclick=async function(){await api("/api/history",{method:"DELETE"});featureOpen("history")}}catch(e){$("featureList").textContent=e.message}
   }else if(kind==="playlists"){
     var b=feature("プレイリスト","<div class='featureActions'><input id='playlistName' placeholder='新しいプレイリスト名'><button id='playlistCreate'>作成</button></div><div id='featureList'>読み込み中…</div>");
-    try{var d=await api("/api/playlists");$("featureList").innerHTML=d.playlists.length?d.playlists.map(function(p){return "<div class='featureItem'><b>"+esc(p.name)+"</b><button data-pid='"+esc(p.id)+"'>開く</button></div>"}).join(""):"<p class='muted'>プレイリストはありません。</p>";$("playlistCreate").onclick=async function(){var n=$("playlistName").value.trim();if(!n)return;await api("/api/playlists",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,isPublic:false})});featureOpen("playlists")};
-      $("featureList").querySelectorAll("[data-pid]").forEach(function(btn){btn.onclick=async function(){
-        try{
-          var d=await api("/api/playlists/"+encodeURIComponent(btn.dataset.pid));
-          $("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<button class='featurePost' data-pidwork='"+esc(p.id)+"' data-pidtype='"+esc(p.type)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.views_count||p.viewsCount||0)+"</small></button>"}).join(""):"<p class='muted'>このプレイリストは空です。</p>";
-          $("featureList").querySelectorAll("[data-pidwork]").forEach(function(x){x.onclick=function(){openWork(x.dataset.pidwork,x.dataset.pidtype);}});
-        }catch(e){$("featureList").textContent=e.message;}
-      });}catch(e){$("featureList").textContent=e.message}
+    try{
+      var d=await api("/api/playlists");
+      $("featureList").innerHTML=d.playlists.length?d.playlists.map(function(p){
+        return "<div class='featureItem'><b>"+esc(p.name)+"</b><button type='button' data-pid='"+esc(p.id)+"'>開く</button></div>";
+      }).join(""):"<p class='muted'>プレイリストはありません。</p>";
+      $("playlistCreate").onclick=async function(){
+        var n=$("playlistName").value.trim();if(!n)return;
+        await api("/api/playlists",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,isPublic:false})});
+        featureOpen("playlists");
+      };
+      $("featureList").querySelectorAll("[data-pid]").forEach(function(btn){
+        btn.onclick=async function(){
+          try{
+            var d=await api("/api/playlists/"+encodeURIComponent(btn.dataset.pid));
+            $("featureList").innerHTML=d.posts.length?d.posts.map(function(p){
+              return "<button type='button' class='featurePost' data-pidwork='"+esc(p.id)+"' data-pidtype='"+esc(p.type)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.viewsCount||0)+"</small></button>";
+            }).join(""):"<p class='muted'>このプレイリストは空です。</p>";
+            $("featureList").querySelectorAll("[data-pidwork]").forEach(function(x){
+              x.onclick=function(){openWork(x.dataset.pidwork,x.dataset.pidtype);};
+            });
+          }catch(e){$("featureList").textContent=e.message;}
+        };
+      });
+    }catch(e){$("featureList").textContent=e.message;}
   }else if(kind==="community"){
     var b=feature("コミュニティ","<textarea id='communityBody' maxlength='2000' placeholder='コミュニティ投稿を書く'></textarea><input id='poll1' placeholder='投票項目1（任意）'><input id='poll2' placeholder='投票項目2（任意）'><button id='communitySend' class='primary'>投稿</button><hr><div id='featureList'>読み込み中…</div>");
     try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
