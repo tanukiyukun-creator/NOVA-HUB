@@ -256,7 +256,7 @@ app.get("/api/posts",login,async(req,res)=>{
   } else ps.forEach(p=>{p.likes=0;p.dislikes=0;p.myReaction=null;p.saved=false;});
   res.json({posts:ps});
 });
-app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:100},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
+app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:500},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
   try{
     const us=await getUsers(),u=us.find(x=>x.id===req.session.uid),ps=await getPosts(),p=ps.find(x=>String(x.id)===String(req.params.id));
     if(!p||String(p.authorId)!==String(u.id))return res.status(404).json({error:"自分の作品が見つかりません"});
@@ -728,7 +728,7 @@ app.get("/view/:id",login,async(req,res)=>{
   res.type("html").send('<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' - NOVA HUB</title><style>body{margin:0;background:#070a12;color:#eef2ff;font-family:system-ui,sans-serif;min-height:100vh}header{height:64px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #20283a;box-sizing:border-box}main{height:calc(100vh - 64px);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.media,.frame{width:100%;height:100%;max-width:1400px;max-height:100%;border:1px solid #20283a;border-radius:14px;background:#0b101b}.image{object-fit:contain}.game{border:0}h1{font-size:18px;margin:0}</style></head><body><header><h1>'+title+'</h1></header><main>'+body+'</main></body></html>');
 });
 
-app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:20},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
+app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:500},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
   const reqFiles=req.files?.file||[];
