@@ -425,7 +425,6 @@ async function post(){
   fd.append("scheduledAt",$("scheduledAt").value?new Date($("scheduledAt").value).toISOString():"");
   fd.append("subtitleUrl",$("subtitleUrl").value.trim());
   fd.append("transcript",$("transcript").value);
-  fd.append("isShort",$("isShort").checked?"true":"false");
   var chapterValue=$("chapters").value.trim();
   if(chapterValue){try{var chapterData=JSON.parse(chapterValue);if(Array.isArray(chapterData))fd.append("chapters",JSON.stringify(chapterData));}catch(e){msg.textContent="チャプターのJSON形式が正しくありません";return;}}
   var thumb=$("thumbnail").files[0];
@@ -443,7 +442,7 @@ async function post(){
     $("title").value="";
     $("desc").value="";
     $("file").value="";$("thumbnail").value="";$("thumbnailName").textContent="＋ サムネイル画像を選択";$("thumbCanvas").dataset.ready="";$("thumbStatus").textContent="";$("videoThumbBox").classList.add("hidden");
-    $("visibility").value="public";$("scheduledAt").value="";$("chapters").value="";$("subtitleUrl").value="";$("transcript").value="";$("isShort").checked=false;
+    $("visibility").value="public";$("scheduledAt").value="";$("chapters").value="";$("subtitleUrl").value="";$("transcript").value="";
     updateFileName();
     await load();
     setTimeout(function(){show("home");},300);
