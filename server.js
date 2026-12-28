@@ -158,6 +158,33 @@ async function initDB(){
       bio TEXT NOT NULL DEFAULT ''
     );
   `);
+  // 一度だけ完全初期化するための安全な起動スイッチ。
+  // Renderで RESET_ALL_DATA=true を設定した起動時だけ、アプリの保存データを全消去する。
+  // テーブル構造・機能・コードは削除しない。
+  if(String(process.env.RESET_ALL_DATA||"").toLowerCase()==="true"){
+    await pool.query("BEGIN");
+    try{
+      await pool.query("DELETE FROM user_sessions");
+      await pool.query("DELETE FROM post_view_events");
+      await pool.query("DELETE FROM not_interested");
+      await pool.query("DELETE FROM playlist_items");
+      await pool.query("DELETE FROM playlists");
+      await pool.query("DELETE FROM saved_posts");
+      await pool.query("DELETE FROM post_reactions");
+      await pool.query("DELETE FROM comments");
+      await pool.query("DELETE FROM notifications");
+      await pool.query("DELETE FROM subscriptions");
+      await pool.query("DELETE FROM profiles");
+      await pool.query("DELETE FROM posts");
+      await pool.query("DELETE FROM users");
+      await pool.query("COMMIT");
+      console.log("RESET_ALL_DATA: all application data cleared; schema and features preserved");
+    }catch(e){
+      await pool.query("ROLLBACK");
+      throw e;
+    }
+  }
+
   const r=await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role='superadmin'");
   if(!r.rows[0].n){
     const username=process.env.SUPERADMIN_USERNAME||"admin";
