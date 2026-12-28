@@ -567,11 +567,13 @@ app.get("/api/posts/:id/thumbnail",login,async(req,res)=>{
     if(!p)return res.status(404).send("作品がありません");
 
     const candidates=[];
-    if(p.thumbnailUrl)candidates.push(p.thumbnailUrl);
+    // 画像作品は「サムネイル」より元画像を優先する。
+    // 古い/壊れたサムネイルURLがDBに残っていても、元画像が生きていればそれを表示する。
     if(p.type==="image"){
       if(Array.isArray(p.fileUrls))p.fileUrls.forEach(x=>candidates.push(x));
       if(p.fileUrl)candidates.push(p.fileUrl);
     }
+    if(p.thumbnailUrl)candidates.push(p.thumbnailUrl);
 
     for(const source of candidates){
       if(!source)continue;
