@@ -475,3 +475,58 @@ body.viewerZoomedOpen{overflow:hidden}
   .viewerModal.workZoomed .viewerPanel{height:100dvh;}
   .viewerModal.workZoomed .viewerMedia{height:100dvh;}
 }
+
+/* Work fullscreen: truly fill the iPad/browser viewport. */
+.viewerModal.workZoomed{
+  inset:0!important;
+  position:fixed!important;
+  width:100vw!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  padding:0!important;
+  margin:0!important;
+  overflow:hidden!important;
+  align-items:stretch!important;
+  justify-content:stretch!important;
+  z-index:10000!important;
+}
+.viewerModal.workZoomed .viewerPanel{
+  width:100vw!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  max-width:none!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+}
+.viewerModal.workZoomed .viewerBody,
+.viewerModal.workZoomed .youtubeViewerLayout,
+.viewerModal.workZoomed .viewerMain,
+.viewerModal.workZoomed .viewerMedia,
+.viewerModal.workZoomed .pageViewerWrap{
+  width:100vw!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+.viewerModal.workZoomed .viewerImage,
+.viewerModal.workZoomed .viewerVideo,
+.viewerModal.workZoomed .viewerFrame{
+  display:block!important;
+  width:100vw!important;
+  height:100dvh!important;
+  max-width:100vw!important;
+  max-height:100dvh!important;
+  object-fit:contain!important;
+}
+.viewerModal.workZoomed .mediaFullscreen{
+  position:fixed!important;
+  right:max(14px,env(safe-area-inset-right))!important;
+  bottom:max(14px,env(safe-area-inset-bottom))!important;
+  z-index:10020!important;
+}
