@@ -231,12 +231,12 @@ async function openWork(id,type){
   var fullscreenButton=$("viewerFullscreen");
   if(fullscreenButton)fullscreenButton.addEventListener("click",function(e){
     e.preventDefault();e.stopPropagation();
-    var target=$("viewerMedia");if(!target)return;
-    try{
-      if(document.fullscreenElement){document.exitFullscreen();}
-      else if(target.requestFullscreen){target.requestFullscreen();}
-      else if(target.webkitRequestFullscreen){target.webkitRequestFullscreen();}
-    }catch(err){console.error(err);}
+    var viewerModalEl=$("viewerModal");
+    var zoomed=viewerModalEl.classList.toggle("workZoomed");
+    document.body.classList.toggle("viewerZoomedOpen",zoomed);
+    fullscreenButton.textContent=zoomed?"⛶":"⛶";
+    fullscreenButton.setAttribute("aria-label",zoomed?"作品を元の大きさに戻す":"作品を大きく表示");
+    fullscreenButton.title=zoomed?"作品を元の大きさに戻す":"作品を大きく表示";
   });
   function updateViewerPage(){
     if(!(type==="image"||type==="manga")||!viewerPageUrls.length)return;
@@ -390,8 +390,9 @@ function closeWork(){
   if(viewCountTimer){clearTimeout(viewCountTimer);viewCountTimer=null;}
   viewCountDone=false;
   $("viewerModal").classList.add("hidden");
+  $("viewerModal").classList.remove("workZoomed");
   $("viewerBody").innerHTML="";
-  document.body.classList.remove("viewerOpen");
+  document.body.classList.remove("viewerOpen","viewerZoomedOpen");
 }
 function updateFileName(){
   var input=$("file"),name=$("fileName"),hint=$("fileHint");
