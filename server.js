@@ -6,10 +6,9 @@ const bcrypt=require("bcryptjs");
 const multer=require("multer");
 const fs=require("fs");
 const path=require("path");
-const {v2:cloudinary}=require("cloudinary");
-const streamifier=require("streamifier");
 const http=require("http");
 const WebSocket=require("ws");
+const {Readable,Writable}=require("stream");
 
 function cloudinaryVideoPlaybackUrl(url){
   const s=String(url||"");
@@ -19,12 +18,45 @@ function cloudinaryVideoPlaybackUrl(url){
   return s.replace("/video/upload/","/video/upload/f_mp4,vc_h264/");
 }
 
+
+// Cloudinary停止後も既存のアップロード処理を壊さないためのStorage互換層。
+// 実体はSupabase Storageで、Cloudinaryには接続しない。
+function storagePublicUrl(objectPath){
+  const base=String(process.env.SUPABASE_URL||"").replace(/\/$/,"");
+  const bucket=encodeURIComponent(String(process.env.SUPABASE_STORAGE_BUCKET||"nova-hub"));
+  return base+"/storage/v1/object/public/"+bucket+"/"+String(objectPath).split("/").map(encodeURIComponent).join("/");
+}
+async function uploadToStorage(buffer,contentType,folder,originalName){
+  const base=String(process.env.SUPABASE_URL||"").replace(/\/$/,"");
+  const key=String(process.env.SUPABASE_SERVICE_ROLE_KEY||"");
+  const bucket=String(process.env.SUPABASE_STORAGE_BUCKET||"nova-hub").trim();
+  if(!base||!key||!bucket)throw new Error("Supabase Storageの環境変数が設定されていません");
+  const ext=path.extname(String(originalName||"")).toLowerCase().replace(/[^a-z0-9.]/g,"").slice(0,12);
+  const objectPath=String(folder||"nova-hub").replace(/^\/+|\/+$/g,"")+"/"+id()+ext;
+  const url=base+"/storage/v1/object/"+encodeURIComponent(bucket)+"/"+objectPath.split("/").map(encodeURIComponent).join("/");
+  const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+key,apikey:key,"Content-Type":contentType||"application/octet-stream","x-upsert":"false"},body:buffer});
+  if(!response.ok){const detail=await response.text().catch(()=>"");throw new Error("Supabase Storageへの保存に失敗しました: "+response.status+" "+detail.slice(0,300));}
+  return {secure_url:storagePublicUrl(objectPath),public_id:objectPath};
+}
+const cloudinary={uploader:{upload_stream:(options,callback)=>{
+  const chunks=[];
+  const writable=new Writable({write(chunk,enc,done){chunks.push(Buffer.from(chunk));done();}});
+  writable.on("finish",async()=>{
+    try{
+      const folder=String(options?.folder||"nova-hub");
+      const result=await uploadToStorage(Buffer.concat(chunks),options?.resource_type==="image"?"image/jpeg":"application/octet-stream",folder,"upload.bin");
+      callback(null,result);
+    }catch(e){callback(e);}
+  });
+  return writable;
+}}};
+const streamifier={createReadStream:buffer=>Readable.from(buffer)};
+
 const app=express();
 app.set("trust proxy",1);
 const PORT=process.env.PORT||10000;
 const useDB=!!process.env.DATABASE_URL;
-const useCloudinary=!!process.env.CLOUDINARY_URL;
-if(useCloudinary)cloudinary.config({secure:true});
+const useCloudinary=!!(process.env.SUPABASE_URL&&process.env.SUPABASE_SERVICE_ROLE_KEY&&process.env.SUPABASE_STORAGE_BUCKET);
 const data=path.join(__dirname,"data");
 const uploads=path.join(__dirname,"uploads");
 fs.mkdirSync(data,{recursive:true});
@@ -252,7 +284,7 @@ app.get("/api/admin/media-diagnostics",login,admin,async(req,res)=>{
   }
 });
 
-app.get("/api/health",(req,res)=>res.json({ok:true,database:useDB}));
+app.get("/api/health",(req,res)=>res.json({ok:true,database:useDB,storage:useCloudinary,storageProvider:useCloudinary?"supabase":"none"}));
 
 app.get("/api/me",async(req,res)=>{
   const us=await getUsers();
@@ -707,7 +739,7 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
   if(/^https?:\/\//i.test(p.fileUrl)){
     // Cloudinary画像はNOVA HUB側で再取得せず、元の配信URLをそのまま返す。
     // サーバー側fetchの失敗やContent-Type判定で画像が消えるのを防ぐ。
-    if(p.type==="image" && /https?:\/\/res\.cloudinary\.com\//i.test(p.fileUrl)){
+    if(p.type==="image" && /^https?:\/\//i.test(p.fileUrl)){
       res.redirect(302,p.fileUrl);
       return;
     }
@@ -756,7 +788,7 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
       if(req.headers.range)headers.Range=req.headers.range;
       // Cloudinaryの元動画がHEVC/H.265やMOVでも、iPad/Safariで確実に再生できる
       // H.264 + MP4の派生動画を配信する。既存投稿にもそのまま効く。
-      const sourceUrl=p.type==="video"?cloudinaryVideoPlaybackUrl(p.fileUrl):p.fileUrl;
+      const sourceUrl=p.fileUrl;
       const remote=await fetch(sourceUrl,{redirect:"follow",headers});
       if(!remote.ok&&remote.status!==206)return res.status(502).send("作品ファイルを取得できませんでした");
 
@@ -903,6 +935,7 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
   let chapters=null;
   if(req.body.chapters){try{const parsed=typeof req.body.chapters==="string"?JSON.parse(req.body.chapters):req.body.chapters;if(Array.isArray(parsed))chapters=JSON.stringify(parsed);}catch(e){}}
   if(!fileUrls.length&&fileUrl)fileUrls=[fileUrl];
+  if(reqFiles.length&&!isHtmlGame&&!useCloudinary)return res.status(503).json({error:"画像・動画の保存先が未設定です。Supabase Storageを設定してください"});
   const p={id:id(),title,description:String(req.body.description||"").slice(0,2000),type,author:u.username,authorId:u.id,fileUrl,fileUrls,thumbnailUrl,htmlContent,commentsEnabled,viewsCount:0,publicId,createdAt:new Date().toISOString(),visibility,scheduledAt:scheduledAt?scheduledAt.toISOString():null,chapters,subtitleUrl,transcript,isShort};
   if(useDB)await pool.query(
     "INSERT INTO posts(id,title,description,type,author,author_id,file_url,file_urls,thumbnail_url,comments_enabled,views_count,html_content,created_at,visibility,scheduled_at,chapters,subtitle_url,transcript,is_short) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
