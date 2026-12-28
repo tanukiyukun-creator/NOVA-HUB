@@ -193,6 +193,29 @@ const login=async(req,res,next)=>{
   }
   next();
 };
+
+async function verifyMediaUrl(url,expectedType){
+  if(!url||!/^https?:\/\//i.test(String(url))) return {ok:!!url, status:null, contentType:null};
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try{
+    const r=await fetch(String(url),{redirect:"follow",signal:controller.signal,headers:{Range:"bytes=0-1"}});
+    const ct=(r.headers.get("content-type")||"").split(";")[0].toLowerCase();
+    const wanted=expectedType==="image" ? ct.startsWith("image/") :
+      expectedType==="video" ? (ct.startsWith("video/")||ct==="application/octet-stream") : true;
+    return {ok:(r.ok||r.status===206)&&wanted,status:r.status,contentType:ct};
+  }catch(e){
+    return {ok:false,status:null,contentType:null,error:e.name==="AbortError"?"timeout":String(e.message||e)};
+  }finally{clearTimeout(timer);}
+}
+
+async function verifyUploadedAsset(result,expectedType){
+  if(!result?.secure_url) throw new Error("保存先からURLを取得できませんでした");
+  const check=await verifyMediaUrl(result.secure_url,expectedType);
+  if(!check.ok) throw new Error("保存したファイルを確認できませんでした");
+  return result;
+}
+
 const admin=async(req,res,next)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
@@ -203,6 +226,31 @@ const admin=async(req,res,next)=>{
   }
   next();
 };
+
+app.get("/api/admin/media-diagnostics",login,admin,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  try{
+    const r=await pool.query('SELECT id,title,type,file_url AS "fileUrl",file_urls AS "fileUrls",thumbnail_url AS "thumbnailUrl" FROM posts ORDER BY created_at DESC');
+    const results=[];
+    for(const p of r.rows){
+      let urls=[];
+      try{const a=JSON.parse(p.fileUrls||"");if(Array.isArray(a))urls=a.filter(Boolean);}catch(e){}
+      if(!urls.length&&p.fileUrl)urls=[p.fileUrl];
+      const checked=[];
+      for(const u of urls.slice(0,20)){
+        const v=await verifyMediaUrl(u,p.type);
+        checked.push({ok:v.ok,status:v.status,contentType:v.contentType});
+      }
+      let thumb=null;
+      if(p.thumbnailUrl)thumb=await verifyMediaUrl(p.thumbnailUrl,"image");
+      results.push({id:p.id,title:p.title,type:p.type,fileCount:urls.length,file:checked,thumbnail:thumb});
+    }
+    res.json({ok:true,count:results.length,results});
+  }catch(e){
+    console.error("media diagnostics error:",e);
+    res.status(500).json({error:"メディア診断に失敗しました"});
+  }
+});
 
 app.get("/api/health",(req,res)=>res.json({ok:true,database:useDB}));
 
@@ -281,6 +329,7 @@ app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name
             const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
             streamifier.createReadStream(f.buffer).pipe(st);
           });
+          await verifyUploadedAsset(uploaded, p.type==="image"||p.type==="manga" ? "image" : p.type==="video" ? "video" : null);
           fileUrls.push(uploaded.secure_url);
         }
         fileUrl=fileUrls[0]||null;
