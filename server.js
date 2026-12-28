@@ -44,7 +44,7 @@ const cloudinary={uploader:{upload_stream:(options,callback)=>{
   writable.on("finish",async()=>{
     try{
       const folder=String(options?.folder||"nova-hub");
-      const result=await uploadToStorage(Buffer.concat(chunks),options?.resource_type==="image"?"image/jpeg":"application/octet-stream",folder,"upload.bin");
+      const result=await uploadToStorage(Buffer.concat(chunks),options?.content_type||"application/octet-stream",folder,"upload.bin");
       callback(null,result);
     }catch(e){callback(e);}
   });
@@ -358,7 +358,7 @@ app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name
         for(const f of reqFiles){
           const resourceType=p.type==="video"?"video":(p.type==="image"?"image":(p.type==="manga"&&String(f.mimetype||"").toLowerCase().startsWith("image/")?"image":"raw"));
           const uploaded=await new Promise((resolve,reject)=>{
-            const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
+            const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType,content_type:f.mimetype},(err,result)=>err?reject(err):resolve(result));
             streamifier.createReadStream(f.buffer).pipe(st);
           });
           fileUrls.push(uploaded.secure_url);
@@ -370,7 +370,7 @@ app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name
     if(thumbFile){
       if(useCloudinary){
         const tr=await new Promise((resolve,reject)=>{
-          const st=cloudinary.uploader.upload_stream({folder:"nova-hub/thumbnails",resource_type:"image"},(err,result)=>err?reject(err):resolve(result));
+          const st=cloudinary.uploader.upload_stream({folder:"nova-hub/thumbnails",resource_type:"image",content_type:thumbFile.mimetype},(err,result)=>err?reject(err):resolve(result));
           streamifier.createReadStream(thumbFile.buffer).pipe(st);
         });
         thumbnailUrl=tr.secure_url;
@@ -951,7 +951,7 @@ app.post("/api/profile",login,(useCloudinary?memoryUpload:upload).single("avatar
   if(req.file){
     if(useCloudinary){
       const r=await new Promise((resolve,reject)=>{
-        const st=cloudinary.uploader.upload_stream({folder:"nova-hub/avatars",resource_type:"image"},(err,result)=>err?reject(err):resolve(result));
+        const st=cloudinary.uploader.upload_stream({folder:"nova-hub/avatars",resource_type:"image",content_type:req.file.mimetype},(err,result)=>err?reject(err):resolve(result));
         streamifier.createReadStream(req.file.buffer).pipe(st);
       });
       avatarUrl=r.secure_url;
