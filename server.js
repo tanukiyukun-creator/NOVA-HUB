@@ -564,17 +564,38 @@ app.get("/game/:id",async(req,res)=>{
 app.get("/api/posts/:id/thumbnail",login,async(req,res)=>{
   try{
     const p=(await getPosts()).find(x=>x.id===req.params.id);
-    if(!p||!p.thumbnailUrl)return res.status(404).send("サムネイルがありません");
-    if(!/^https?:\/\//i.test(p.thumbnailUrl))return res.redirect(p.thumbnailUrl);
-    const remote=await fetch(p.thumbnailUrl,{redirect:"follow"});
-    if(!remote.ok)return res.status(502).send("サムネイルを取得できません");
-    const contentType=remote.headers.get("content-type")||"image/jpeg";
-    const buffer=Buffer.from(await remote.arrayBuffer());
-    res.status(200);
-    res.setHeader("Content-Type",contentType.split(";")[0]);
-    res.setHeader("Content-Disposition","inline");
-    res.setHeader("Cache-Control","public, max-age=3600");
-    return res.send(buffer);
+    if(!p)return res.status(404).send("作品がありません");
+
+    const candidates=[];
+    if(p.thumbnailUrl)candidates.push(p.thumbnailUrl);
+    if(p.type==="image"){
+      if(Array.isArray(p.fileUrls))p.fileUrls.forEach(x=>candidates.push(x));
+      if(p.fileUrl)candidates.push(p.fileUrl);
+    }
+
+    for(const source of candidates){
+      if(!source)continue;
+      if(!/^https?:\/\//i.test(source)){
+        return res.redirect(source);
+      }
+      try{
+        const remote=await fetch(source,{redirect:"follow"});
+        if(!remote.ok)continue;
+        const contentType=(remote.headers.get("content-type")||"image/jpeg").split(";")[0];
+        if(!contentType.startsWith("image/"))continue;
+        const buffer=Buffer.from(await remote.arrayBuffer());
+        res.status(200);
+        res.setHeader("Content-Type",contentType);
+        res.setHeader("Content-Disposition","inline");
+        res.setHeader("X-Content-Type-Options","nosniff");
+        res.setHeader("Cache-Control","no-store, no-transform");
+        res.setHeader("Content-Length",String(buffer.length));
+        return res.end(buffer);
+      }catch(e){
+        console.warn("thumbnail candidate failed:",e.message||e);
+      }
+    }
+    return res.status(404).send("画像が見つかりません");
   }catch(e){
     console.error("thumbnail proxy error:",e);
     return res.status(502).send("サムネイルの読み込みに失敗しました");
@@ -699,6 +720,11 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
       for(const h of ["content-length","content-range","etag","last-modified"]){
         const v=remote.headers.get(h);
         if(v)res.setHeader(h,v);
+      }
+      if(p.type==="image"){
+        const buffer=Buffer.from(await remote.arrayBuffer());
+        res.setHeader("Content-Length",String(buffer.length));
+        return res.end(buffer);
       }
       if(remote.body){
         const {Readable}=require("stream");
