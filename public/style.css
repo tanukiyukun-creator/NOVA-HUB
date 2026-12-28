@@ -408,3 +408,70 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 
 /* Superadmin user management */
 .adminUserCard{display:grid;gap:12px;margin:10px 0}.adminPerms{display:flex;flex-wrap:wrap;gap:8px}.adminPerm{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #303a4d;border-radius:9px;background:#111824;color:#ddd;font-size:12px}.adminPerm input{width:auto;margin:0}.adminUserActions{display:flex;flex-wrap:wrap;gap:8px}.adminAction{padding:8px 12px}.adminAction.danger{border-color:#6b2d38;background:#241217;color:#ffb6c0}.adminBanReason{color:#ffb6c0}.adminUserCard .meta{margin-left:6px}
+
+
+/* iPad-safe work enlargement: keep the enlargement inside NOVA HUB instead of relying on Safari element fullscreen. */
+.viewerModal.workZoomed{
+  padding:0;
+  align-items:stretch;
+  justify-content:stretch;
+  background:#000;
+}
+.viewerModal.workZoomed .viewerPanel{
+  width:100vw;
+  max-width:none;
+  height:100dvh;
+  max-height:none;
+  border:0;
+  border-radius:0;
+  background:#000;
+}
+.viewerModal.workZoomed .viewerHeader,
+.viewerModal.workZoomed .galleryThumbs,
+.viewerModal.workZoomed .viewerWorkTitle,
+.viewerModal.workZoomed .viewerChannelRow,
+.viewerModal.workZoomed .viewerActionRow,
+.viewerModal.workZoomed .viewerDescription,
+.viewerModal.workZoomed .comments,
+.viewerModal.workZoomed .viewerRelated{
+  display:none!important;
+}
+.viewerModal.workZoomed .viewerBody{
+  overflow:hidden;
+  background:#000;
+}
+.viewerModal.workZoomed .youtubeViewerLayout,
+.viewerModal.workZoomed .viewerMain{
+  width:100%;
+  height:100%;
+  max-width:none;
+  margin:0;
+}
+.viewerModal.workZoomed .viewerMedia{
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:none;
+  border-radius:0;
+}
+.viewerModal.workZoomed .viewerImage,
+.viewerModal.workZoomed .viewerVideo,
+.viewerModal.workZoomed .viewerFrame{
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+}
+.viewerModal.workZoomed .mediaFullscreen{
+  right:max(14px,env(safe-area-inset-right));
+  bottom:max(14px,env(safe-area-inset-bottom));
+}
+body.viewerZoomedOpen{overflow:hidden}
+@media(max-width:900px){
+  .viewerModal.workZoomed .viewerPanel{height:100dvh;}
+}
+@media(max-width:650px){
+  .viewerModal.workZoomed .viewerPanel{height:100dvh;}
+  .viewerModal.workZoomed .viewerMedia{height:100dvh;}
+}
