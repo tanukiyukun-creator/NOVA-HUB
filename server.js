@@ -705,6 +705,12 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
   // Cloudinary等の外部保存先は、そのままリダイレクトすると
   // HTMLゲームが「ダウンロード」扱いになることがあるため、ゲームだけサーバー経由で表示する。
   if(/^https?:\/\//i.test(p.fileUrl)){
+    // Cloudinary画像はNOVA HUB側で再取得せず、元の配信URLをそのまま返す。
+    // サーバー側fetchの失敗やContent-Type判定で画像が消えるのを防ぐ。
+    if(p.type==="image" && /https?:\/\/res\.cloudinary\.com\//i.test(p.fileUrl)){
+      res.redirect(302,p.fileUrl);
+      return;
+    }
     if(p.type==="game"){
       try{
         const remote=await fetch(p.fileUrl,{redirect:"follow"});
