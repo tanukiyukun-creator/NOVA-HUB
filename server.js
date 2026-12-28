@@ -148,7 +148,7 @@ async function getUsers(){
 async function getPosts(){
   if(useDB){
     const r=await pool.query("SELECT p.id,p.title,p.description,p.type,p.author,p.author_id AS \"authorId\",p.file_url AS \"fileUrl\",p.file_urls AS \"fileUrls\",p.thumbnail_url AS \"thumbnailUrl\",p.comments_enabled AS \"commentsEnabled\",p.views_count AS \"viewsCount\",p.created_at AS \"createdAt\",p.visibility AS \"visibility\",p.scheduled_at AS \"scheduledAt\",p.chapters AS \"chapters\",p.subtitle_url AS \"subtitleUrl\",p.transcript AS \"transcript\",p.live_room AS \"liveRoom\",p.is_short AS \"isShort\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id ORDER BY p.created_at DESC");
-    return r.rows.map(x=>({...x,fileUrls:(()=>{try{const a=JSON.parse(x.fileUrls||"");return Array.isArray(a)?a:[];}catch(e){return []}})(),createdAt:new Date(x.createdAt).toISOString(),scheduledAt:x.scheduledAt?new Date(x.scheduledAt).toISOString():null,commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0),isShort:!!x.isShort})).filter(x=>x.visibility!=="private"&&(!x.scheduledAt||new Date(x.scheduledAt)<=new Date()));
+    return r.rows.map(x=>({...x,fileUrls:(()=>{try{const a=JSON.parse(x.fileUrls||"");if(Array.isArray(a)&&a.length)return a;}catch(e){}return x.fileUrl?[x.fileUrl]:[];})(),createdAt:new Date(x.createdAt).toISOString(),scheduledAt:x.scheduledAt?new Date(x.scheduledAt).toISOString():null,commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0),isShort:!!x.isShort})).filter(x=>x.visibility!=="private"&&(!x.scheduledAt||new Date(x.scheduledAt)<=new Date()));
   }
   return [...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
@@ -329,7 +329,6 @@ app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name
             const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
             streamifier.createReadStream(f.buffer).pipe(st);
           });
-          await verifyUploadedAsset(uploaded, p.type==="image"||p.type==="manga" ? "image" : p.type==="video" ? "video" : null);
           fileUrls.push(uploaded.secure_url);
         }
         fileUrl=fileUrls[0]||null;
