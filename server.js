@@ -674,13 +674,13 @@ app.get("/api/posts/:id/thumbnail",login,async(req,res)=>{
     if(!p)return res.status(404).send("作品がありません");
 
     const candidates=[];
-    // 画像作品は「サムネイル」より元画像を優先する。
-    // 古い/壊れたサムネイルURLがDBに残っていても、元画像が生きていればそれを表示する。
+    // 明示的に設定したサムネイルを最優先で表示する。
+    // サムネイルが壊れている場合だけ、画像作品の元画像をフォールバックにする。
+    if(p.thumbnailUrl)candidates.push(p.thumbnailUrl);
     if(p.type==="image"){
       if(Array.isArray(p.fileUrls))p.fileUrls.forEach(x=>candidates.push(x));
       if(p.fileUrl)candidates.push(p.fileUrl);
     }
-    if(p.thumbnailUrl)candidates.push(p.thumbnailUrl);
 
     for(const source of candidates){
       if(!source)continue;
@@ -945,7 +945,7 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
   if(thumbFile){
     if(useCloudinary){
       const tr=await new Promise((resolve,reject)=>{
-        const st=cloudinary.uploader.upload_stream({folder:"nova-hub/thumbnails",resource_type:"image"},(err,result)=>err?reject(err):resolve(result));
+        const st=cloudinary.uploader.upload_stream({folder:"nova-hub/thumbnails",resource_type:"image",content_type:thumbFile.mimetype},(err,result)=>err?reject(err):resolve(result));
         streamifier.createReadStream(thumbFile.buffer).pipe(st);
       });
       thumbnailUrl=tr.secure_url;
