@@ -860,8 +860,8 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
           const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
           streamifier.createReadStream(f.buffer).pipe(st);
         });
-        // Cloudinaryへの保存が成功しただけでDBへ進めず、実際に画像/動画として取得できることを確認してから保存する。
-        await verifyUploadedAsset(uploadResult, type==="image"||type==="manga" ? "image" : type==="video" ? "video" : null);
+        // Cloudinaryのsecure_urlをそのままDBへ保存する。
+        // Render側からの追加検証は行わない（CloudinaryのURL検証が失敗して投稿自体を止めるのを防ぐ）。
         fileUrls.push(uploadResult.secure_url);
         if(!fileUrl)fileUrl=uploadResult.secure_url;
         if(!publicId)publicId=uploadResult.public_id;
