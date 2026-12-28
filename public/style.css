@@ -530,3 +530,27 @@ body.viewerZoomedOpen{overflow:hidden}
   bottom:max(14px,env(safe-area-inset-bottom))!important;
   z-index:10020!important;
 }
+
+/* Final fullscreen centering: center the work itself as large as possible. */
+.viewerModal.workZoomed .viewerMedia,
+.viewerModal.workZoomed .pageViewerWrap{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  position:relative!important;
+  top:0!important;
+  left:0!important;
+}
+.viewerModal.workZoomed .viewerImage,
+.viewerModal.workZoomed .viewerVideo,
+.viewerModal.workZoomed .viewerFrame{
+  position:absolute!important;
+  inset:0!important;
+  margin:auto!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+}
