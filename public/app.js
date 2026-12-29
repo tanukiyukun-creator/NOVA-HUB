@@ -13,6 +13,7 @@ async function api(url,options){
 
 function show(id){
   if(!me && id!=="auth") id="auth";
+  closeWork();
   ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden");});
   if(featureBox)featureBox.classList.add("hidden");
   $(id==="auth"?"authPage":id).classList.remove("hidden");
@@ -693,6 +694,7 @@ function ensureFeatureBox(){
   return featureBox;
 }
 function feature(title,html){
+  closeWork();
   var b=ensureFeatureBox();$("featureTitle").textContent=title;$("featureContent").innerHTML=html;
   ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden")});
   b.classList.remove("hidden");closeMenu();return b;
