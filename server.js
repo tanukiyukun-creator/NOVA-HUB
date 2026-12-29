@@ -430,7 +430,7 @@ app.get("/api/posts/:id/comments",login,async(req,res)=>{
   const p=(await getPosts()).find(x=>x.id===req.params.id);
   if(!p)return res.status(404).json({error:"作品が見つかりません"});
   if(p.commentsEnabled===false)return res.status(403).json({error:"コメントは無効です"});
-  const r=await pool.query("SELECT id,username,body,parent_id AS \"parentId\",pinned,created_at AS \"createdAt\" FROM comments WHERE post_id=$1 ORDER BY pinned DESC,created_at ASC",[req.params.id]);
+  const r=await pool.query("SELECT c.id,c.user_id AS \"userId\",c.username,c.body,c.parent_id AS \"parentId\",c.pinned,c.created_at AS \"createdAt\",pr.avatar_url AS \"avatarUrl\" FROM comments c LEFT JOIN profiles pr ON pr.user_id=c.user_id WHERE c.post_id=$1 ORDER BY c.pinned DESC,c.created_at ASC",[req.params.id]);
   res.json({comments:r.rows.map(x=>({...x,createdAt:new Date(x.createdAt).toISOString()}))});
 });
 app.post("/api/posts/:id/comments",login,async(req,res)=>{
@@ -442,7 +442,13 @@ app.post("/api/posts/:id/comments",login,async(req,res)=>{
   if(!body)return res.status(400).json({error:"コメントを入力してください"});
   const u=(await getUsers()).find(x=>x.id===req.session.uid);
   const r=await pool.query("INSERT INTO comments(id,post_id,user_id,username,body) VALUES($1,$2,$3,$4,$5) RETURNING id,username,body,created_at AS \"createdAt\"",[id(),p.id,u.id,u.username,body]);
-  res.json({comment:{...r.rows[0],createdAt:new Date(r.rows[0].createdAt).toISOString()}});
+  res.json({comment:{...r.rows[0],userId:u.id,avatarUrl:null,createdAt:new Date(r.rows[0].createdAt).toISOString()}});
+});
+app.delete("/api/posts/:id/comments/:commentId",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"コメント機能はデータベース接続時に利用できます"});
+  const r=await pool.query("DELETE FROM comments WHERE id=$1 AND post_id=$2 AND user_id=$3 RETURNING id",[req.params.commentId,req.params.id,req.session.uid]);
+  if(!r.rowCount)return res.status(403).json({error:"自分のコメントだけ削除できます"});
+  res.json({ok:true});
 });
 app.post("/api/posts/:id/reaction",login,async(req,res)=>{
   if(!useDB)return res.json({ok:true});
