@@ -922,7 +922,7 @@ app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"f
       for(const f of reqFiles){
         const resourceType=type==="video"?"video":(type==="image"?"image":(type==="manga"&&String(f.mimetype||"").toLowerCase().startsWith("image/")?"image":"raw"));
         const uploadResult=await new Promise((resolve,reject)=>{
-          const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType},(err,result)=>err?reject(err):resolve(result));
+          const st=cloudinary.uploader.upload_stream({folder:"nova-hub",resource_type:resourceType,content_type:f.mimetype||"application/octet-stream"},(err,result)=>err?reject(err):resolve(result));
           streamifier.createReadStream(f.buffer).pipe(st);
         });
         // Cloudinaryのsecure_urlをそのままDBへ保存する。
