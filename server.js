@@ -450,6 +450,12 @@ app.delete("/api/posts/:id/comments/:commentId",login,async(req,res)=>{
   if(!r.rowCount)return res.status(403).json({error:"自分のコメントだけ削除できます"});
   res.json({ok:true});
 });
+app.delete("/api/posts/:id/comments/:commentId",login,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"コメント機能はデータベース接続時に利用できません"});
+  const r=await pool.query("DELETE FROM comments WHERE id=$1 AND post_id=$2 AND user_id=$3 RETURNING id",[req.params.commentId,req.params.id,req.session.uid]);
+  if(!r.rowCount)return res.status(403).json({error:"自分のコメントだけ削除できます"});
+  res.json({ok:true});
+});
 app.post("/api/posts/:id/reaction",login,async(req,res)=>{
   if(!useDB)return res.json({ok:true});
   const reaction=String(req.body.reaction||"");
