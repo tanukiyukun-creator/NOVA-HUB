@@ -206,7 +206,7 @@ async function openWork(id,type){
         '<div class="viewerChannelRow">'+
           (avatarUrl(p)?'<img class="viewerAvatar" src="'+esc(avatarUrl(p))+'" alt="">':'<span class="viewerAvatar viewerAvatarFallback">👤</span>')+
           '<div class="viewerChannelName"><b>@'+esc(p.author)+'</b><small>クリエイター</small></div>'+
-          '<button class="viewerSubscribe" type="button">＋ フォロー</button>'+
+          '<button class="viewerSubscribe" id="viewerSubscribe" type="button">＋ フォロー</button><button class="viewerFollowingLink" id="viewerFollowingLink" type="button">フォロー中を見る</button>'+
         '</div>'+
         '<div class="viewerActionRow">'+
           '<button data-react="like">👍 '+Number(p.likes||0)+'</button>'+
@@ -224,6 +224,31 @@ async function openWork(id,type){
       '<aside class="viewerRelated"><h2>おすすめ</h2>'+relatedHtml+'</aside>'+
     '</div>';
 
+  var subscribeButton=$("viewerSubscribe");
+  var followingLink=$("viewerFollowingLink");
+  async function refreshSubscribeState(){
+    if(!subscribeButton||!p.authorId)return;
+    try{
+      var sd=await api("/api/subscriptions");
+      var followed=(sd.channels||[]).some(function(ch){return String(ch.id)===String(p.authorId);});
+      subscribeButton.textContent=followed?"✓ フォロー中":"＋ フォロー";
+      subscribeButton.classList.toggle("following",followed);
+    }catch(e){}
+  }
+  if(subscribeButton){
+    subscribeButton.addEventListener("click",async function(){
+      if(!p.authorId)return;
+      subscribeButton.disabled=true;
+      try{
+        var sd=await api("/api/users/"+encodeURIComponent(p.authorId)+"/subscribe",{method:"POST"});
+        subscribeButton.textContent=sd.subscribed?"✓ フォロー中":"＋ フォロー";
+        subscribeButton.classList.toggle("following",!!sd.subscribed);
+      }catch(e){alert("フォローを変更できませんでした: "+e.message);}
+      finally{subscribeButton.disabled=false;}
+    });
+    refreshSubscribeState();
+  }
+  if(followingLink)followingLink.addEventListener("click",function(){featureOpen("subscriptions");});
   modal.classList.remove("hidden");modal.scrollTop=0;document.body.classList.add("viewerOpen");
   var fullscreenButton=$("viewerFullscreen");
   if(fullscreenButton)fullscreenButton.addEventListener("click",function(e){
@@ -677,6 +702,20 @@ async function featureOpen(kind){
   if(kind==="notifications"){
     var b=feature("通知","<p class='muted'>チャンネル登録やライブ開始などの通知。</p><div id='featureList'>読み込み中…</div>");
     try{var d=await api("/api/notifications");$("featureList").innerHTML=d.notifications.length?d.notifications.map(function(n){return "<div class='featureItem'><b>"+esc(n.title)+"</b><p>"+esc(n.body)+"</p><small>"+esc(n.createdAt||"")+"</small></div>"}).join(""):"<p class='muted'>通知はありません。</p>";await api("/api/notifications/read",{method:"POST"});}catch(e){$("featureList").textContent=e.message}
+  }else if(kind==="subscriptions"){
+    var b=feature("フォロー中","<div id='featureList'>読み込み中…</div>");
+    try{
+      var d=await api("/api/subscriptions");
+      $("featureList").innerHTML=d.channels.length?d.channels.map(function(ch){
+        return "<div class='featureItem subscriptionRow'><div class='subscriptionUser'>"+(ch.avatarUrl?"<img class='avatarMini' src='/api/profile/"+encodeURIComponent(ch.username)+"/avatar' alt=''>":"👤")+"<b>@"+esc(ch.username)+"</b></div><button type='button' data-unfollow='"+esc(ch.id)+"'>フォロー解除</button></div>";
+      }).join(""):"<p class='muted'>まだフォローしている作者はいません。</p>";
+      $("featureList").querySelectorAll("[data-unfollow]").forEach(function(btn){
+        btn.onclick=async function(){
+          try{await api("/api/users/"+encodeURIComponent(btn.dataset.unfollow)+"/subscribe",{method:"POST"});featureOpen("subscriptions");}
+          catch(e){alert("フォローを解除できませんでした: "+e.message);}
+        };
+      });
+    }catch(e){$("featureList").textContent="フォロー一覧を取得できませんでした: "+e.message;}
   }else if(kind==="history"){
     var b=feature("再生履歴","<div class='featureActions'><button id='clearHistory'>履歴をすべて削除</button></div><div id='featureList'>読み込み中…</div>");
     try{var d=await api("/api/history");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<button class='featurePost' data-fid='"+esc(p.id)+"' data-ftype='"+esc(p.type)+"'><b>"+esc(p.title)+"</b><small>@"+esc(p.author)+"　👁 "+Number(p.viewsCount||0)+"</small></button>"}).join(""):"<p class='muted'>再生履歴はありません。</p>";$("featureList").querySelectorAll("[data-fid]").forEach(function(x){x.onclick=function(){openWork(x.dataset.fid,x.dataset.ftype);}});$("clearHistory").onclick=async function(){await api("/api/history",{method:"DELETE"});featureOpen("history")}}catch(e){$("featureList").textContent=e.message}
