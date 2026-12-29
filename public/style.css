@@ -565,3 +565,33 @@ body.viewerZoomedOpen{overflow:hidden}
   object-position:center center!important;
   margin:0 auto!important;
 }
+
+
+/* Final iPad fullscreen image sizing: preserve the complete work without right-edge clipping. */
+.viewerModal.workZoomed .viewerMedia,
+.viewerModal.workZoomed .pageViewerWrap{
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+}
+.viewerModal.workZoomed .viewerImage,
+.viewerModal.workZoomed .viewerVideo{
+  position:static!important;
+  inset:auto!important;
+  display:block!important;
+  width:auto!important;
+  height:auto!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  margin:auto!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  flex:0 1 auto!important;
+}
+.viewerModal.workZoomed .viewerFrame{
+  position:static!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  margin:0!important;
+}
