@@ -574,14 +574,24 @@ document.addEventListener("DOMContentLoaded",function(){
     if(e.key==="Escape"){closeWork();return;}
     var modal=$("viewerModal");
     if(!modal||modal.classList.contains("hidden"))return;
-    var active=document.activeElement;
-    var tag=active&&active.tagName?active.tagName.toLowerCase():"";
-    if(tag==="input"||tag==="textarea"||tag==="select"||active&&active.isContentEditable)return;
     if(!(viewerPageType==="image"||viewerPageType==="manga")||viewerPageUrls.length<2)return;
-    if(e.key==="Enter"){
-      if(viewerPageIndex<viewerPageUrls.length-1){e.preventDefault();viewerPageIndex++;updateViewerPage();}
-    }else if(e.key==="Backspace"){
-      if(viewerPageIndex>0){e.preventDefault();viewerPageIndex--;updateViewerPage();}
+
+    var key=e.key;
+    var next=(key==="Enter"||e.code==="Enter"||e.code==="NumpadEnter");
+    var prev=(key==="Backspace"||e.code==="Backspace");
+
+    if(!next&&!prev)return;
+
+    // 作品ビューアーを開いている間は、PCのEnter/Backspaceをページ操作専用にする。
+    e.preventDefault();
+    e.stopPropagation();
+
+    if(next && viewerPageIndex<viewerPageUrls.length-1){
+      viewerPageIndex++;
+      updateViewerPage();
+    }else if(prev && viewerPageIndex>0){
+      viewerPageIndex--;
+      updateViewerPage();
     }
   });
   loadMe().then(async function(){
