@@ -840,12 +840,15 @@ app.get("/api/posts/:id/file",login,async(req,res)=>{
         const buffer=Buffer.from(await remote.arrayBuffer());
         // 既存の漫画画像は、アップロード時にapplication/octet-streamとして
         // 保存されている場合があるため、画像の先頭バイトからMIMEを補正する。
-        if(p.type==="manga" && (!contentType || contentType==="application/octet-stream")){
+        if(p.type==="manga"){
+          // Supabase Storage側のMIMEが誤っていても、実データの先頭バイトを優先して判定する。
+          // これにより、既存投稿・新規投稿のどちらでも漫画ページを確実にインライン表示できる。
           if(buffer.length>=8 && buffer[0]===0x89 && buffer[1]===0x50 && buffer[2]===0x4e && buffer[3]===0x47) contentType="image/png";
           else if(buffer.length>=3 && buffer[0]===0xff && buffer[1]===0xd8 && buffer[2]===0xff) contentType="image/jpeg";
           else if(buffer.length>=6 && buffer.subarray(0,6).toString("ascii").match(/^GIF8[79]a$/)) contentType="image/gif";
           else if(buffer.length>=12 && buffer.subarray(0,4).toString("ascii")==="RIFF" && buffer.subarray(8,12).toString("ascii")==="WEBP") contentType="image/webp";
           else if(buffer.length>=4 && buffer.subarray(0,4).toString("ascii")==="%PDF") contentType="application/pdf";
+          else if(!contentType || contentType==="application/octet-stream" || contentType==="text/plain") contentType="application/octet-stream";
         }
         res.setHeader("Content-Type",contentType);
         res.setHeader("Content-Length",String(buffer.length));
