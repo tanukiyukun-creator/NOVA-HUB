@@ -417,7 +417,22 @@ async function openWork(id,type){
 }
 async function loadComments(id){
   var box=$("commentList");if(!box)return;
-  try{var d=await api("/api/posts/"+encodeURIComponent(id)+"/comments");box.innerHTML=d.comments.length?d.comments.map(function(x){return '<div class="comment"><b>@'+esc(x.username)+'</b><p>'+esc(x.body)+'</p></div>';}).join(""):"<p class='muted'>まだコメントはありません。</p>";}catch(e){box.textContent=e.message;}
+  try{
+    var d=await api("/api/posts/"+encodeURIComponent(id)+"/comments");
+    box.innerHTML=d.comments.length?d.comments.map(function(x){
+      var avatar=x.avatarUrl?'<img class="commentAvatar" src="/api/profile/'+encodeURIComponent(x.username)+'/avatar" alt="">':'<span class="commentAvatar commentAvatarFallback">👤</span>';
+      var del=me&&String(x.userId)===String(me.id)?'<button type="button" class="commentDelete" data-comment-delete="'+esc(x.id)+'">削除</button>':'';
+      return '<div class="comment"><div class="commentHeader">'+avatar+'<b>'+esc(x.username)+'</b>'+del+'</div><p>'+esc(x.body)+'</p></div>';
+    }).join(""):"<p class='muted'>まだコメントはありません。</p>";
+    box.querySelectorAll("[data-comment-delete]").forEach(function(btn){
+      btn.addEventListener("click",async function(){
+        if(!confirm("このコメントを削除しますか？"))return;
+        btn.disabled=true;
+        try{await api("/api/posts/"+encodeURIComponent(id)+"/comments/"+encodeURIComponent(btn.dataset.commentDelete),{method:"DELETE"});await loadComments(id);}
+        catch(e){alert("コメントを削除できませんでした: "+e.message);btn.disabled=false;}
+      });
+    });
+  }catch(e){box.textContent=e.message;}
 }
 
 function closeWork(){
