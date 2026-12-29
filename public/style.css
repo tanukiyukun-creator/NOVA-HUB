@@ -595,3 +595,81 @@ body.viewerZoomedOpen{overflow:hidden}
   max-height:100%!important;
   margin:0!important;
 }
+
+
+/* Final cross-device fullscreen fix: use the parent's content box, never 100vw on nested media. */
+.viewerModal.workZoomed{
+  width:100%!important;
+  height:100%!important;
+  inset:0!important;
+  box-sizing:border-box!important;
+}
+.viewerModal.workZoomed .viewerPanel{
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  box-sizing:border-box!important;
+}
+.viewerModal.workZoomed .viewerBody,
+.viewerModal.workZoomed .youtubeViewerLayout,
+.viewerModal.workZoomed .viewerMain,
+.viewerModal.workZoomed .viewerMedia,
+.viewerModal.workZoomed .pageViewerWrap{
+  width:100%!important;
+  max-width:100%!important;
+  height:100%!important;
+  max-height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+.viewerModal.workZoomed .viewerMedia,
+.viewerModal.workZoomed .pageViewerWrap{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+.viewerModal.workZoomed .viewerImage{
+  position:static!important;
+  inset:auto!important;
+  display:block!important;
+  width:auto!important;
+  height:auto!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  margin:0 auto!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  flex:0 1 auto!important;
+}
+.viewerModal.workZoomed .viewerVideo{
+  position:static!important;
+  inset:auto!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  margin:0!important;
+  object-fit:contain!important;
+  object-position:center center!important;
+  flex:0 1 auto!important;
+}
+.viewerModal.workZoomed .viewerFrame{
+  position:static!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:100%!important;
+  max-height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  margin:0!important;
+}
