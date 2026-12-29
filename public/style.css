@@ -673,3 +673,23 @@ body.viewerZoomedOpen{overflow:hidden}
   min-height:0!important;
   margin:0!important;
 }
+
+
+/* Final fullscreen centering: remove the desktop two-column grid while zoomed. */
+.viewerModal.workZoomed .youtubeViewerLayout{
+  display:block!important;
+  grid-template-columns:none!important;
+  grid-template-rows:none!important;
+}
+.viewerModal.workZoomed .viewerMain{
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:100%!important;
+  margin:0!important;
+}
+.viewerModal.workZoomed .viewerMedia,
+.viewerModal.workZoomed .pageViewerWrap{
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
