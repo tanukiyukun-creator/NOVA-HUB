@@ -1,5 +1,5 @@
 let me=null,register=false,posts=[],feedSort="recommended",currentFilter="";
-let viewerPageIndex=0,viewerPageUrls=[],viewerPageType="";
+let viewerPageIndex=0,viewerPageUrls=[],viewerPageType="",viewerPagePostId="";
 let viewCountTimer=null,viewCountDone=false;
 
 function $(id){return document.getElementById(id);}
@@ -175,7 +175,7 @@ async function openWork(id,type){
   if(title)title.textContent=p.title;
   var urls=fileUrls(p);
   var url=mediaUrl(p,0);
-  viewerPageIndex=0;viewerPageUrls=urls.slice();viewerPageType=type;
+  viewerPageIndex=0;viewerPageUrls=urls.slice();viewerPageType=type;viewerPagePostId=String(p.id);
   var media=type==="image"
     ? '<div class="pageViewerWrap"><img id="pageViewerImage" class="viewerImage" src="'+url+'" alt=""></div>'
     : type==="manga"
@@ -588,10 +588,24 @@ document.addEventListener("DOMContentLoaded",function(){
 
     if(next && viewerPageIndex<viewerPageUrls.length-1){
       viewerPageIndex++;
-      updateViewerPage();
+      var vp=posts.find(function(x){return String(x.id)===String(viewerPagePostId);});
+      if(vp){
+        var vi=$("pageViewerImage");
+        if(vi)vi.src=mediaUrl(vp,viewerPageIndex);
+        document.querySelectorAll("[data-gallery-page]").forEach(function(b){
+          b.classList.toggle("active",Number(b.getAttribute("data-gallery-page"))===viewerPageIndex);
+        });
+      }
     }else if(prev && viewerPageIndex>0){
       viewerPageIndex--;
-      updateViewerPage();
+      var vp2=posts.find(function(x){return String(x.id)===String(viewerPagePostId);});
+      if(vp2){
+        var vi2=$("pageViewerImage");
+        if(vi2)vi2.src=mediaUrl(vp2,viewerPageIndex);
+        document.querySelectorAll("[data-gallery-page]").forEach(function(b){
+          b.classList.toggle("active",Number(b.getAttribute("data-gallery-page"))===viewerPageIndex);
+        });
+      }
     }
   });
   loadMe().then(async function(){
