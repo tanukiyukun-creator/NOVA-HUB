@@ -250,6 +250,22 @@ async function openWork(id,type){
   }
   if((type==="image"||type==="manga")&&urls.length>1){
     updateViewerPage();
+    if(type==="manga"){
+      // 画像漫画なら<img>、PDF漫画ならブラウザ内PDF表示へ自動フォールバック。
+      // 既存投稿のMIME不整合でも「本篇が真っ白」にならないようにする。
+      var mangaImage=$("pageViewerImage");
+      if(mangaImage){
+        mangaImage.addEventListener("error",function(){
+          var current=mediaUrl(p,viewerPageIndex);
+          var iframe=document.createElement("iframe");
+          iframe.className="viewerFrame";
+          iframe.src=current;
+          iframe.setAttribute("title","漫画ページ");
+          iframe.setAttribute("allowfullscreen","");
+          mangaImage.replaceWith(iframe);
+        },{once:true});
+      }
+    }
     $("pagePrev").addEventListener("click",function(){if(viewerPageIndex>0){viewerPageIndex--;updateViewerPage();}});
     $("pageNext").addEventListener("click",function(){if(viewerPageIndex<viewerPageUrls.length-1){viewerPageIndex++;updateViewerPage();}});
     body.querySelectorAll("[data-gallery-page]").forEach(function(b){
