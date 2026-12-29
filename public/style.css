@@ -91,7 +91,7 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .viewerStats{margin-left:auto;color:#8c96aa;font-size:13px}
 .viewerDescription{margin-top:14px;padding:14px 16px;background:#101620;border-radius:12px;color:#dfe5f2}
 .viewerDescription b{font-size:14px}.viewerDescription p{margin:8px 0 0;color:#aeb8ca;white-space:pre-wrap;line-height:1.55}
-.viewerRelated{min-width:0}
+.viewerRelated{min-width:0;position:sticky;top:64px;align-self:start}
 .viewerRelated h2{font-size:17px;margin:0 0 12px}
 .relatedCard{width:100%;display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;text-align:left;padding:0;margin:0 0 14px;border:0;background:transparent;color:#fff}
 .relatedCard:hover{background:transparent;border:0}
@@ -102,7 +102,7 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .relatedCard small{font-size:11px;color:#8c96aa;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .youtubeComments{margin-top:24px;padding-bottom:30px}
 .youtubeComments h2{font-size:18px}
-@media(max-width:1050px){.youtubeViewerLayout{grid-template-columns:1fr}.viewerRelated{display:none}}
+@media(max-width:800px){.youtubeViewerLayout{grid-template-columns:1fr}.viewerRelated{display:none}}
 @media(max-width:650px){.viewerModal{inset:60px 0 0}.viewerHeader{padding:0 10px}.viewerBody{padding:0 10px 30px}.viewerMedia{border-radius:0}.viewerWorkTitle{font-size:18px}.viewerActionRow{gap:5px}.viewerStats{width:100%;margin-left:0}}
 
 .sideMenu{position:fixed;inset:0;z-index:5000}
