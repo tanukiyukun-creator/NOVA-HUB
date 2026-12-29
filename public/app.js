@@ -185,9 +185,6 @@ async function openWork(id,type){
         : type==="game"
           ? '<iframe class="viewerFrame" id="gameFrame" src="about:blank" allow="fullscreen; autoplay; gamepad; pointer-lock" allowfullscreen></iframe>'
           : '<iframe class="viewerFrame" src="'+url+'" allowfullscreen></iframe>';
-  var pageControls=(type==="image"||type==="manga")&&urls.length>1
-    ? '<div class="pageControls"><button type="button" id="pagePrev">‹ 前へ</button><span id="pageIndicator">1 / '+urls.length+'</span><button type="button" id="pageNext">次へ ›</button></div>'
-    : '';
   var fullscreenControl='<button type="button" id="viewerFullscreen" class="mediaFullscreen" title="作品を大きく表示" aria-label="作品を大きく表示">⛶</button>';
   var galleryThumbs=(type==="image"||type==="manga")&&urls.length>1
     ? '<div class="galleryThumbs" id="galleryThumbs">'+urls.map(function(_,i){return '<button type="button" class="galleryThumb'+(i===0?' active':'')+'" data-gallery-page="'+i+'"><img src="'+esc(mediaUrl(p,i))+'" alt="'+(i+1)+'ページ目"></button>';}).join("")+'</div>'
@@ -241,9 +238,6 @@ async function openWork(id,type){
   function updateViewerPage(){
     if(!(type==="image"||type==="manga")||!viewerPageUrls.length)return;
     var img=$("pageViewerImage");if(img)img.src=mediaUrl(p,viewerPageIndex);
-    var ind=$("pageIndicator");if(ind)ind.textContent=(viewerPageIndex+1)+" / "+viewerPageUrls.length;
-    var prev=$("pagePrev"),next=$("pageNext");
-    if(prev)prev.disabled=viewerPageIndex<=0;if(next)next.disabled=viewerPageIndex>=viewerPageUrls.length-1;
     document.querySelectorAll("[data-gallery-page]").forEach(function(b){
       b.classList.toggle("active",Number(b.getAttribute("data-gallery-page"))===viewerPageIndex);
     });
@@ -266,8 +260,6 @@ async function openWork(id,type){
         },{once:true});
       }
     }
-    $("pagePrev").addEventListener("click",function(){if(viewerPageIndex>0){viewerPageIndex--;updateViewerPage();}});
-    $("pageNext").addEventListener("click",function(){if(viewerPageIndex<viewerPageUrls.length-1){viewerPageIndex++;updateViewerPage();}});
     body.querySelectorAll("[data-gallery-page]").forEach(function(b){
       b.addEventListener("click",function(){viewerPageIndex=Number(b.getAttribute("data-gallery-page"))||0;updateViewerPage();});
     });
@@ -578,7 +570,20 @@ document.addEventListener("DOMContentLoaded",function(){
   $("viewerBack").addEventListener("click",closeWork);
   
   $("viewerModal").addEventListener("click",function(e){if(e.target===$("viewerModal"))closeWork();});
-  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeWork();});
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape"){closeWork();return;}
+    var modal=$("viewerModal");
+    if(!modal||modal.classList.contains("hidden"))return;
+    var active=document.activeElement;
+    var tag=active&&active.tagName?active.tagName.toLowerCase():"";
+    if(tag==="input"||tag==="textarea"||tag==="select"||active&&active.isContentEditable)return;
+    if(!(viewerPageType==="image"||viewerPageType==="manga")||viewerPageUrls.length<2)return;
+    if(e.key==="Enter"){
+      if(viewerPageIndex<viewerPageUrls.length-1){e.preventDefault();viewerPageIndex++;updateViewerPage();}
+    }else if(e.key==="Backspace"){
+      if(viewerPageIndex>0){e.preventDefault();viewerPageIndex--;updateViewerPage();}
+    }
+  });
   loadMe().then(async function(){
     show(me?"home":"auth");
     if(me){
