@@ -693,3 +693,6 @@ body.viewerZoomedOpen{overflow:hidden}
   margin-left:auto!important;
   margin-right:auto!important;
 }
+
+/* Comment layout fix */
+.youtubeComments{min-width:0;max-width:100%;overflow:hidden}.youtubeComments #commentList{min-width:0;max-width:100%;overflow:hidden}.comment{min-width:0;max-width:100%;overflow:hidden;padding:12px 0;border-top:1px solid #20283a}.commentHeader{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}.commentHeader b{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.commentAvatar{width:32px;height:32px;min-width:32px;border-radius:50%;object-fit:cover;background:#272727;display:block}.commentAvatarFallback{display:grid;place-items:center;font-size:16px}.comment p{margin:7px 0 0 40px;max-width:calc(100% - 40px);overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;line-height:1.5}.commentDelete{margin-left:auto;flex:none;border:0;background:transparent;color:#aaa;padding:5px 8px;font-size:12px}.commentForm{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}.commentForm input{min-width:0;flex:1;width:auto}.commentForm button{flex:none}@media(max-width:650px){.commentForm{gap:6px}.commentForm button{padding:9px 11px}}
