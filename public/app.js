@@ -20,8 +20,6 @@ async function api(url,options){
 
 function show(id){
   if(!me && id!=="auth") id="auth";
-  if(me&&["create","manage"].includes(id)&&!["superadmin","creator"].includes(me.role)) id="home";
-  if(me&&id==="admin"&&me.role!=="superadmin") id="home";
   closeWork();
   ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden");});
   if(featureBox)featureBox.classList.add("hidden");
@@ -36,10 +34,6 @@ function show(id){
 function update(){
   var adminMenu=$("menuAdmin");
   if(adminMenu)adminMenu.classList.toggle("hidden",!(me&&me.role==="superadmin"));
-  var creatorAllowed=!!(me&&["superadmin","creator"].includes(me.role));
-  var createTop=$("navCreate");
-  if(createTop)createTop.classList.toggle("hidden",!creatorAllowed);
-  document.querySelectorAll('[data-menu="create"],[data-menu="manage"]').forEach(function(b){b.classList.toggle("hidden",!creatorAllowed);});
   var p=$("navProfile");
   if(p){
     p.title=me?"ログイン中":"ログインしていません";
@@ -542,16 +536,15 @@ async function adminLoad(){
     }
 
     $("adminUserCount").textContent=u.users.length+"人";
-    var roles=["SUPER ADMIN","CREATOR","VIEWER"];
+    var perms=["SUPER ADMIN","SCHOOL ADMIN","GRADE ADMIN","CLASS ADMIN"];
     $("users").innerHTML=u.users.map(function(x){
-      var currentRole=x.role==="superadmin"?"SUPER ADMIN":(x.role==="creator"?"CREATOR":"VIEWER");
-      var roleOptions=roles.map(function(role){
-        return '<option value="'+esc(role)+'" '+(role===currentRole?"selected":"")+'>'+esc(role)+'</option>';
+      var checked=perms.map(function(pr){
+        return '<label class="adminPerm"><input type="checkbox" data-perm-user="'+esc(x.id)+'" value="'+esc(pr)+'" '+((x.permissions||[]).includes(pr)?"checked":"")+(x.id===me.id&&pr==="SUPER ADMIN"?" disabled":"")+'> '+esc(pr)+'</label>';
       }).join("");
       var banButton=x.banned
         ? '<button type="button" class="adminAction" data-unban-user="'+esc(x.id)+'">BAN解除</button>'
         : (x.id===me.id ? '<span class="adminSelf">自分のアカウント</span>' : '<button type="button" class="adminAction danger" data-ban-user="'+esc(x.id)+'">アカウントBAN</button>');
-      return '<article class="adminUserCard"><div class="adminUserTop"><div><div class="adminUserName">'+esc(x.username)+'</div><div class="adminUserMeta">'+(x.banned?"🚫 BAN中":"● ACTIVE")+'</div></div><span class="adminUserId">ID: '+esc(x.id)+'</span></div><div class="adminPermTitle">ロール</div><div class="adminPerms"><select class="adminRoleSelect" data-role-user="'+esc(x.id)+'" '+(x.id===me.id?"disabled":"")+'>'+roleOptions+'</select></div><div class="adminUserActions"><button type="button" class="adminAction primaryAction" data-save-role="'+esc(x.id)+'">ロールを保存</button>'+banButton+'</div>'+(x.banned&&x.banReason?'<div class="adminBanReason">BAN理由：'+esc(x.banReason)+'</div>':'')+'</article>';
+      return '<article class="adminUserCard"><div class="adminUserTop"><div><div class="adminUserName">'+esc(x.username)+'</div><div class="adminUserMeta">'+(x.banned?"🚫 BAN中":"● ACTIVE")+'</div></div><span class="adminUserId">ID: '+esc(x.id)+'</span></div><div class="adminPermTitle">管理権限</div><div class="adminPerms">'+checked+'</div><div class="adminUserActions"><button type="button" class="adminAction primaryAction" data-save-perm="'+esc(x.id)+'">権限を保存</button>'+banButton+'</div>'+(x.banned&&x.banReason?'<div class="adminBanReason">BAN理由：'+esc(x.banReason)+'</div>':'')+'</article>';
     }).join("")||'<div class="adminEmpty">ユーザーがいません。</div>';
 
     $("adminPostCount").textContent=p.length+"件";
@@ -560,12 +553,11 @@ async function adminLoad(){
     }).join("")||'<div class="adminEmpty">作品がありません。</div>';
 
     document.querySelectorAll("[data-delete]").forEach(function(btn){btn.addEventListener("click",function(){del(btn.getAttribute("data-delete"));});});
-    document.querySelectorAll("[data-save-role]").forEach(function(btn){
+    document.querySelectorAll("[data-save-perm]").forEach(function(btn){
       btn.addEventListener("click",async function(){
-        var uid=btn.getAttribute("data-save-role");
-        var select=document.querySelector('[data-role-user="'+uid+'"]');
-        var role=select?select.value:"VIEWER";
-        try{btn.disabled=true;await api("/api/admin/users/"+encodeURIComponent(uid)+"/permissions",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:role})});await adminLoad();}catch(e){alert(e.message);}finally{btn.disabled=false;}
+        var uid=btn.getAttribute("data-save-perm");
+        var permissions=Array.from(document.querySelectorAll('[data-perm-user="'+uid+'"]:checked')).map(function(x){return x.value;});
+        try{btn.disabled=true;await api("/api/admin/users/"+encodeURIComponent(uid)+"/permissions",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({permissions:permissions})});await adminLoad();}catch(e){alert(e.message);}finally{btn.disabled=false;}
       });
     });
     document.querySelectorAll("[data-ban-user]").forEach(function(btn){
