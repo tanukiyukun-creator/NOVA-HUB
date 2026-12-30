@@ -212,6 +212,9 @@ async function getPosts(){
   return [...posts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
 const safe=u=>({id:u.id,username:u.username,role:u.role,permissions:(()=>{try{const a=JSON.parse(u.permissions||"[]");return Array.isArray(a)?a:[]}catch(e){return []}})(),banned:!!u.banned,banReason:u.banReason||""});
+const userPermissions=u=>{try{const a=JSON.parse(u?.permissions||"[]");return Array.isArray(a)?a:[]}catch(e){return []}};
+const isSuperAdminUser=u=>!!u&&(u.role==="superadmin"||userPermissions(u).includes("SUPER ADMIN"));
+const isCreatorUser=u=>!!u&&(isSuperAdminUser(u)||u.role==="creator"||userPermissions(u).includes("CREATOR"));
 const storage=multer.diskStorage({
   destination:(req,file,cb)=>cb(null,uploads),
   filename:(req,file,cb)=>{
@@ -278,7 +281,7 @@ async function verifyUploadedAsset(result,expectedType){
 const admin=async(req,res,next)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
-  if(!u||u.role!=="superadmin")return res.status(403).json({error:"スーパーAdmin権限が必要です"});
+  if(!u||!isSuperAdminUser(u))return res.status(403).json({error:"SUPER ADMIN権限が必要です"});
   if(u.banned){
     req.session.destroy(()=>{});
     return res.status(403).json({error:"このアカウントはBANされています",banReason:u.banReason||""});
@@ -329,7 +332,7 @@ app.post("/api/register",async(req,res)=>{
   if(username.length<2||username.length>24||password.length<6)return res.status(400).json({error:"ユーザー名は2〜24文字、パスワードは6文字以上"});
   const us=await getUsers();
   if(us.some(u=>u.username.toLowerCase()===username.toLowerCase()))return res.status(409).json({error:"そのユーザー名は使用されています"});
-  const u={id:id(),username,passwordHash:bcrypt.hashSync(password,10),role:"user",permissions:"[]",banned:false,banReason:""};
+  const u={id:id(),username,passwordHash:bcrypt.hashSync(password,10),role:"user",permissions:JSON.stringify(["VIEWER"]),banned:false,banReason:""};
   if(useDB)await pool.query("INSERT INTO users(id,username,password_hash,role,permissions,banned,ban_reason) VALUES($1,$2,$3,$4,$5,$6,$7)",[u.id,u.username,u.passwordHash,u.role,u.permissions,u.banned,u.banReason]);
   else{users.push(u);save("users.json",users)}
   req.session.uid=u.id;
@@ -368,6 +371,7 @@ app.get("/api/posts",login,async(req,res)=>{
 app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:500},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
   try{
     const us=await getUsers(),u=us.find(x=>x.id===req.session.uid),ps=await getPosts(),p=ps.find(x=>String(x.id)===String(req.params.id));
+    if(!isCreatorUser(u))return res.status(403).json({error:"作品管理にはCREATOR権限が必要です"});
     if(!p||String(p.authorId)!==String(u.id))return res.status(404).json({error:"自分の作品が見つかりません"});
     const title=String(req.body.title??p.title).trim(),description=String(req.body.description??p.description??"").slice(0,2000);
     const commentsEnabled=String(req.body.commentsEnabled??(p.commentsEnabled!==false?"true":"false"))!=="false";
@@ -413,6 +417,8 @@ app.put("/api/posts/:id",login,(useCloudinary?memoryUpload:upload).fields([{name
   }catch(e){console.error("post edit error:",e);res.status(500).json({error:"作品を更新できませんでした"});}
 });
 app.delete("/api/posts/:id",login,async(req,res)=>{
+  const us=await getUsers(),u=us.find(x=>x.id===req.session.uid);
+  if(!isCreatorUser(u))return res.status(403).json({error:"作品管理にはCREATOR権限が必要です"});
   if(useDB){
     const r=await pool.query("DELETE FROM posts WHERE id=$1 AND author_id=$2 RETURNING id",[req.params.id,req.session.uid]);
     if(!r.rowCount)return res.status(404).json({error:"自分の作品が見つかりません"});
@@ -926,6 +932,7 @@ app.get("/view/:id",login,async(req,res)=>{
 app.post("/api/posts",login,(useCloudinary?memoryUpload:upload).fields([{name:"file",maxCount:500},{name:"thumbnail",maxCount:1}]),async(req,res)=>{
   const us=await getUsers();
   const u=us.find(x=>x.id===req.session.uid);
+  if(!isCreatorUser(u))return res.status(403).json({error:"作品投稿にはCREATOR権限が必要です"});
   const reqFiles=req.files?.file||[];
   const reqFile=reqFiles[0];
   const thumbFile=useCloudinary?req.files?.thumbnail?.[0]:req.files?.thumbnail?.[0];
@@ -1087,25 +1094,28 @@ app.get("/api/admin/storage",admin,async(req,res)=>{
   }
 });
 
-const allowedPermissions=["SUPER ADMIN","SCHOOL ADMIN","GRADE ADMIN","CLASS ADMIN"];
+const allowedPermissions=["SUPER ADMIN","CREATOR","VIEWER"];
 app.put("/api/admin/users/:id/permissions",admin,async(req,res)=>{
   const targetId=String(req.params.id);
   const actorId=String(req.session.uid);
   const currentUsers=await getUsers();
   const currentActor=currentUsers.find(x=>String(x.id)===actorId);
   if(targetId===actorId && currentActor?.role!=="superadmin")return res.status(400).json({error:"自分自身の権限は変更できません"});
-  let permissions=Array.isArray(req.body.permissions)?req.body.permissions.map(x=>String(x).trim()).filter(x=>allowedPermissions.includes(x)):[];
-  permissions=[...new Set(permissions)];
-  if(targetId===actorId && currentActor?.role==="superadmin" && !permissions.includes("SUPER ADMIN"))permissions.unshift("SUPER ADMIN");
-  const isSuper=permissions.includes("SUPER ADMIN");
+  let requested=Array.isArray(req.body.permissions)?req.body.permissions.map(x=>String(x).trim()).filter(x=>allowedPermissions.includes(x)):[];
+  requested=[...new Set(requested)];
+  let selected=requested.includes("SUPER ADMIN")?"SUPER ADMIN":(requested.includes("CREATOR")?"CREATOR":"VIEWER");
+  if(targetId===actorId && isSuperAdminUser(currentActor))selected="SUPER ADMIN";
+  const permissions=[selected];
+  const isSuper=selected==="SUPER ADMIN";
+  const isCreator=selected==="CREATOR";
   if(useDB){
-    const r=await pool.query("UPDATE users SET role=$1,permissions=$2 WHERE id=$3 RETURNING id,username,role,permissions,banned,ban_reason AS \"banReason\"",[isSuper?"superadmin":"user",JSON.stringify(permissions),targetId]);
+    const r=await pool.query("UPDATE users SET role=$1,permissions=$2 WHERE id=$3 RETURNING id,username,role,permissions,banned,ban_reason AS \"banReason\"",[isSuper?"superadmin":(isCreator?"creator":"user"),JSON.stringify(permissions),targetId]);
     if(!r.rowCount)return res.status(404).json({error:"ユーザーが見つかりません"});
     return res.json({user:safe(r.rows[0])});
   }
   const u=users.find(x=>String(x.id)===targetId);
   if(!u)return res.status(404).json({error:"ユーザーが見つかりません"});
-  u.role=isSuper?"superadmin":"user";u.permissions=JSON.stringify(permissions);u.banned=!!u.banned;u.banReason=u.banReason||"";save("users.json",users);
+  u.role=isSuper?"superadmin":(isCreator?"creator":"user");u.permissions=JSON.stringify(permissions);u.banned=!!u.banned;u.banReason=u.banReason||"";save("users.json",users);
   res.json({user:safe(u)});
 });
 
