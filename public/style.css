@@ -780,9 +780,3 @@ body.viewerZoomedOpen{overflow:hidden}
   font:inherit;
 }
 .adminRoleSelect:focus{outline:2px solid #4c6fff;outline-offset:1px}
-
-
-/* Superadmin user icons */
-.adminUserIdentity{display:flex;align-items:center;gap:12px;min-width:0}
-.adminUserAvatar{width:46px;height:46px;min-width:46px;border-radius:50%;object-fit:cover;background:#252525;border:1px solid rgba(255,255,255,.12);display:block}
-.adminUserAvatar.avatarMissing{display:none}
