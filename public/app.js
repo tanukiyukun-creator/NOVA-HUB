@@ -39,8 +39,9 @@ function update(){
   if(adminMenu)adminMenu.classList.toggle("hidden",!(me&&me.role==="superadmin"));
   var navCreate=$("navCreate");
   if(navCreate)navCreate.classList.toggle("hidden",!canCreate);
-  var navManage=$("navManage");
-  if(navManage)navManage.classList.toggle("hidden",!canCreate);
+  document.querySelectorAll('[data-menu="create"],[data-menu="manage"]').forEach(function(btn){
+    btn.classList.toggle("hidden",!canCreate);
+  });
   var p=$("navProfile");
   if(p){
     p.title=me?"ログイン中":"ログインしていません";
