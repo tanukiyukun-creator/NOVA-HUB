@@ -1023,25 +1023,63 @@ app.get("/api/admin/users",admin,async(req,res)=>res.json({users:(await getUsers
 
 app.get("/api/admin/storage",admin,async(req,res)=>{
   if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const quotaGb=Math.max(0.01,Number(process.env.SUPABASE_STORAGE_QUOTA_GB||1));
+  const bucket=String(process.env.SUPABASE_STORAGE_BUCKET||"nova-hub").trim();
   try{
-    const quotaGb=Math.max(0.01,Number(process.env.SUPABASE_STORAGE_QUOTA_GB||1));
-    const r=await pool.query(`
-      SELECT COALESCE(SUM((metadata->>'size')::bigint),0) AS bytes,
-             COUNT(*)::bigint AS files
-      FROM storage.objects
-      WHERE bucket_id=$1
-    `,[process.env.SUPABASE_STORAGE_BUCKET||"nova-hub"]);
-    const usedBytes=Number(r.rows[0]?.bytes||0);
+    let usedBytes=0;
+    let files=0;
+
+    // StorageのSQLビューが利用できる環境ではDBから高速に集計。
+    try{
+      const r=await pool.query(
+        "SELECT COALESCE(SUM(CASE WHEN (metadata->>'size') ~ '^[0-9]+$' THEN (metadata->>'size')::bigint ELSE 0 END),0) AS bytes, COUNT(*)::bigint AS files FROM storage.objects WHERE bucket_id=$1",
+        [bucket]
+      );
+      usedBytes=Number(r.rows[0]?.bytes||0);
+      files=Number(r.rows[0]?.files||0);
+    }catch(sqlError){
+      // DB側のStorageスキーマにアクセスできない場合は、Supabase Storage APIへフォールバック。
+      const base=String(process.env.SUPABASE_URL||"").replace(/\\/$/,"");
+      const key=String(process.env.SUPABASE_SERVICE_ROLE_KEY||"");
+      if(!base||!key)throw sqlError;
+
+      const prefixes=[""];
+      const seen=new Set([""]);
+      while(prefixes.length){
+        const prefix=prefixes.shift();
+        const response=await fetch(base+"/storage/v1/object/list/"+encodeURIComponent(bucket),{
+          method:"POST",
+          headers:{Authorization:"Bearer "+key,apikey:key,"Content-Type":"application/json"},
+          body:JSON.stringify({prefix,limit:1000,offset:0,sortBy:{column:"name",order:"asc"}})
+        });
+        if(!response.ok)throw new Error("Storage API "+response.status);
+        const items=await response.json();
+        for(const item of Array.isArray(items)?items:[]){
+          const name=String(item.name||"");
+          if(!name)continue;
+          const full=prefix?prefix.replace(/\\/$/,"")+"/"+name:name;
+          if(item.metadata&&item.metadata.size!=null){
+            usedBytes+=Number(item.metadata.size)||0;
+            files++;
+          }else if(!item.metadata && !seen.has(full+"/")){
+            const child=full.replace(/\\/$/,"")+"/";
+            seen.add(child);
+            prefixes.push(child);
+          }
+        }
+      }
+    }
+
     const quotaBytes=quotaGb*1024*1024*1024;
     const remainingBytes=Math.max(0,quotaBytes-usedBytes);
     const usedPercent=Math.min(100,(usedBytes/quotaBytes)*100);
     res.json({
-      bucket:process.env.SUPABASE_STORAGE_BUCKET||"nova-hub",
+      bucket,
       quotaBytes,
       usedBytes,
       remainingBytes,
       usedPercent,
-      files:Number(r.rows[0]?.files||0)
+      files
     });
   }catch(e){
     console.error("admin storage error:",e);
