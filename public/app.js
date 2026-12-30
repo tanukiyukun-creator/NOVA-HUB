@@ -20,6 +20,8 @@ async function api(url,options){
 
 function show(id){
   if(!me && id!=="auth") id="auth";
+  if(me&&["create","manage"].includes(id)&&!["superadmin","creator"].includes(me.role)) id="home";
+  if(me&&id==="admin"&&me.role!=="superadmin") id="home";
   closeWork();
   ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden");});
   if(featureBox)featureBox.classList.add("hidden");
