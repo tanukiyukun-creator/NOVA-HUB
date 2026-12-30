@@ -1039,7 +1039,7 @@ app.get("/api/admin/storage",admin,async(req,res)=>{
       files=Number(r.rows[0]?.files||0);
     }catch(sqlError){
       // DB側のStorageスキーマにアクセスできない場合は、Supabase Storage APIへフォールバック。
-      const base=String(process.env.SUPABASE_URL||"").replace(/\\/$/,"");
+      const base=String(process.env.SUPABASE_URL||"").replace(/\/$/,"");
       const key=String(process.env.SUPABASE_SERVICE_ROLE_KEY||"");
       if(!base||!key)throw sqlError;
 
@@ -1057,12 +1057,12 @@ app.get("/api/admin/storage",admin,async(req,res)=>{
         for(const item of Array.isArray(items)?items:[]){
           const name=String(item.name||"");
           if(!name)continue;
-          const full=prefix?prefix.replace(/\\/$/,"")+"/"+name:name;
+          const full=prefix?prefix.replace(/\/$/,"")+"/"+name:name;
           if(item.metadata&&item.metadata.size!=null){
             usedBytes+=Number(item.metadata.size)||0;
             files++;
           }else if(!item.metadata && !seen.has(full+"/")){
-            const child=full.replace(/\\/$/,"")+"/";
+            const child=full.replace(/\/$/,"")+"/";
             seen.add(child);
             prefixes.push(child);
           }
