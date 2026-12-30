@@ -1021,6 +1021,34 @@ app.get("/api/admin/stats",admin,async(req,res)=>{
 });
 app.get("/api/admin/users",admin,async(req,res)=>res.json({users:(await getUsers()).map(safe)}));
 
+app.get("/api/admin/storage",admin,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  try{
+    const quotaGb=Math.max(0.01,Number(process.env.SUPABASE_STORAGE_QUOTA_GB||1));
+    const r=await pool.query(`
+      SELECT COALESCE(SUM((metadata->>'size')::bigint),0) AS bytes,
+             COUNT(*)::bigint AS files
+      FROM storage.objects
+      WHERE bucket_id=$1
+    `,[process.env.SUPABASE_STORAGE_BUCKET||"nova-hub"]);
+    const usedBytes=Number(r.rows[0]?.bytes||0);
+    const quotaBytes=quotaGb*1024*1024*1024;
+    const remainingBytes=Math.max(0,quotaBytes-usedBytes);
+    const usedPercent=Math.min(100,(usedBytes/quotaBytes)*100);
+    res.json({
+      bucket:process.env.SUPABASE_STORAGE_BUCKET||"nova-hub",
+      quotaBytes,
+      usedBytes,
+      remainingBytes,
+      usedPercent,
+      files:Number(r.rows[0]?.files||0)
+    });
+  }catch(e){
+    console.error("admin storage error:",e);
+    res.status(500).json({error:"ストレージ容量を取得できませんでした"});
+  }
+});
+
 const allowedPermissions=["SUPER ADMIN","SCHOOL ADMIN","GRADE ADMIN","CLASS ADMIN"];
 app.put("/api/admin/users/:id/permissions",admin,async(req,res)=>{
   const targetId=String(req.params.id);
