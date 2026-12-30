@@ -3,6 +3,13 @@ let viewerPageIndex=0,viewerPageUrls=[],viewerPageType="",viewerPagePostId="";
 let viewCountTimer=null,viewCountDone=false;
 
 function $(id){return document.getElementById(id);}
+function formatBytes(bytes){
+  var n=Number(bytes||0);
+  if(n>=1024*1024*1024)return (n/(1024*1024*1024)).toFixed(2)+" GB";
+  if(n>=1024*1024)return (n/(1024*1024)).toFixed(1)+" MB";
+  if(n>=1024)return (n/1024).toFixed(1)+" KB";
+  return Math.round(n)+" B";
+}
 
 async function api(url,options){
   const response=await fetch(url,options);
@@ -514,6 +521,19 @@ async function adminLoad(){
     $("stats").innerHTML=Object.keys(s).map(function(k){
       return '<div class="adminStatCard"><span>'+esc(statLabels[k]||k)+'</span><strong>'+Number(s[k]||0).toLocaleString()+'</strong></div>';
     }).join("")||'<div class="adminEmpty">統計情報がありません。</div>';
+
+    try{
+      var storage=await api("/api/admin/storage");
+      $("adminStorageRemaining").textContent=formatBytes(storage.remainingBytes)+" 残り";
+      $("adminStorageTotal").textContent="/ "+formatBytes(storage.quotaBytes);
+      $("adminStorageMeta").textContent=formatBytes(storage.usedBytes)+" 使用中 ・ "+storage.files.toLocaleString()+" ファイル ・ "+storage.usedPercent.toFixed(1)+"%";
+      $("adminStorageBarFill").style.width=storage.usedPercent+"%";
+    }catch(e){
+      $("adminStorageRemaining").textContent="取得失敗";
+      $("adminStorageTotal").textContent="";
+      $("adminStorageMeta").textContent=e.message;
+      $("adminStorageBarFill").style.width="0%";
+    }
 
     $("adminUserCount").textContent=u.users.length+"人";
     var perms=["SUPER ADMIN","SCHOOL ADMIN","GRADE ADMIN","CLASS ADMIN"];
