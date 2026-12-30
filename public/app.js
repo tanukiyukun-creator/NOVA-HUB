@@ -18,12 +18,8 @@ async function api(url,options){
   return data;
 }
 
-function canCreatePosts(){
-  return !!me && (me.role==="superadmin" || me.role==="creator" || (Array.isArray(me.permissions) && me.permissions.includes("CREATOR")) || (Array.isArray(me.permissions) && me.permissions.includes("SUPER ADMIN")));
-}
 function show(id){
   if(!me && id!=="auth") id="auth";
-  if((id==="create"||id==="manage") && !canCreatePosts()) id="home";
   closeWork();
   ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden");});
   if(featureBox)featureBox.classList.add("hidden");
@@ -38,10 +34,6 @@ function show(id){
 function update(){
   var adminMenu=$("menuAdmin");
   if(adminMenu)adminMenu.classList.toggle("hidden",!(me&&me.role==="superadmin"));
-  var canCreate=canCreatePosts();
-  var createTop=$("navCreate");
-  if(createTop)createTop.classList.toggle("hidden",!canCreate);
-  document.querySelectorAll("[data-menu=\"create\"],[data-menu=\"manage\"]").forEach(function(btn){btn.classList.toggle("hidden",!canCreate);});
   var p=$("navProfile");
   if(p){
     p.title=me?"ログイン中":"ログインしていません";
@@ -544,12 +536,12 @@ async function adminLoad(){
     }
 
     $("adminUserCount").textContent=u.users.length+"人";
-    var perms=["SUPER ADMIN","CREATOR","VIEWER"];
-        $("users").innerHTML=u.users.map(function(x){
-      var currentRole=x.role==="superadmin"||((x.permissions||[]).includes("SUPER ADMIN"))?"SUPER ADMIN":(x.role==="creator"||((x.permissions||[]).includes("CREATOR"))?"CREATOR":"VIEWER");
+    var perms=["SUPER ADMIN","SCHOOL ADMIN","GRADE ADMIN","CLASS ADMIN"];
+    $("users").innerHTML=u.users.map(function(x){
       var checked=perms.map(function(pr){
-        return '<label class="adminPerm"><input type="radio" name="perm-user-'+esc(x.id)+'" data-perm-user="'+esc(x.id)+'" value="'+esc(pr)+'" '+(currentRole===pr?"checked":"")+(x.id===me.id&&pr==="SUPER ADMIN"?" disabled":"")+"> '+esc(pr)+'</label>';
-      }).join("");      var banButton=x.banned
+        return '<label class="adminPerm"><input type="checkbox" data-perm-user="'+esc(x.id)+'" value="'+esc(pr)+'" '+((x.permissions||[]).includes(pr)?"checked":"")+(x.id===me.id&&pr==="SUPER ADMIN"?" disabled":"")+'> '+esc(pr)+'</label>';
+      }).join("");
+      var banButton=x.banned
         ? '<button type="button" class="adminAction" data-unban-user="'+esc(x.id)+'">BAN解除</button>'
         : (x.id===me.id ? '<span class="adminSelf">自分のアカウント</span>' : '<button type="button" class="adminAction danger" data-ban-user="'+esc(x.id)+'">アカウントBAN</button>');
       return '<article class="adminUserCard"><div class="adminUserTop"><div><div class="adminUserName">'+esc(x.username)+'</div><div class="adminUserMeta">'+(x.banned?"🚫 BAN中":"● ACTIVE")+'</div></div><span class="adminUserId">ID: '+esc(x.id)+'</span></div><div class="adminPermTitle">管理権限</div><div class="adminPerms">'+checked+'</div><div class="adminUserActions"><button type="button" class="adminAction primaryAction" data-save-perm="'+esc(x.id)+'">権限を保存</button>'+banButton+'</div>'+(x.banned&&x.banReason?'<div class="adminBanReason">BAN理由：'+esc(x.banReason)+'</div>':'')+'</article>';
