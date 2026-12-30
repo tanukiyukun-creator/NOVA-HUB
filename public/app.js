@@ -509,26 +509,35 @@ async function adminLoad(){
     var s=await api("/api/admin/stats");
     var u=await api("/api/admin/users");
     var p=(await api("/api/posts")).posts||[];
-    $("stats").innerHTML=Object.keys(s).map(function(k){return '<div class="stat"><b>'+s[k]+"</b>"+k+"</div>";}).join("");
+
+    var statLabels={users:"ユーザー",posts:"作品",comments:"コメント",views:"総再生数",subscriptions:"フォロー",reports:"通報"};
+    $("stats").innerHTML=Object.keys(s).map(function(k){
+      return '<div class="adminStatCard"><span>'+esc(statLabels[k]||k)+'</span><strong>'+Number(s[k]||0).toLocaleString()+'</strong></div>';
+    }).join("")||'<div class="adminEmpty">統計情報がありません。</div>';
+
+    $("adminUserCount").textContent=u.users.length+"人";
     var perms=["SUPER ADMIN","SCHOOL ADMIN","GRADE ADMIN","CLASS ADMIN"];
     $("users").innerHTML=u.users.map(function(x){
-      var checked=perms.map(function(pr){return '<label class="adminPerm"><input type="checkbox" data-perm-user="'+esc(x.id)+'" value="'+esc(pr)+'" '+((x.permissions||[]).includes(pr)?"checked":"")+(x.id===me.id&&pr==="SUPER ADMIN"?" disabled":"")+'> '+esc(pr)+'</label>';}).join("");
+      var checked=perms.map(function(pr){
+        return '<label class="adminPerm"><input type="checkbox" data-perm-user="'+esc(x.id)+'" value="'+esc(pr)+'" '+((x.permissions||[]).includes(pr)?"checked":"")+(x.id===me.id&&pr==="SUPER ADMIN"?" disabled":"")+'> '+esc(pr)+'</label>';
+      }).join("");
       var banButton=x.banned
         ? '<button type="button" class="adminAction" data-unban-user="'+esc(x.id)+'">BAN解除</button>'
-        : (x.id===me.id ? '' : '<button type="button" class="adminAction danger" data-ban-user="'+esc(x.id)+'">アカウントBAN</button>');
-      return '<div class="card adminUserCard"><div><b>'+esc(x.username)+'</b> <span class="meta">'+(x.banned?"🚫 BAN中":"ACTIVE")+'</span></div><div class="adminPerms">'+checked+'</div><div class="adminUserActions"><button type="button" class="adminAction" data-save-perm="'+esc(x.id)+'">権限を保存</button>'+banButton+'</div>'+(x.banned&&x.banReason?'<small class="adminBanReason">BAN理由: '+esc(x.banReason)+'</small>':'')+'</div>';
-    }).join("")||"<p>ユーザーなし</p>";
+        : (x.id===me.id ? '<span class="adminSelf">自分のアカウント</span>' : '<button type="button" class="adminAction danger" data-ban-user="'+esc(x.id)+'">アカウントBAN</button>');
+      return '<article class="adminUserCard"><div class="adminUserTop"><div><div class="adminUserName">'+esc(x.username)+'</div><div class="adminUserMeta">'+(x.banned?"🚫 BAN中":"● ACTIVE")+'</div></div><span class="adminUserId">ID: '+esc(x.id)+'</span></div><div class="adminPermTitle">管理権限</div><div class="adminPerms">'+checked+'</div><div class="adminUserActions"><button type="button" class="adminAction primaryAction" data-save-perm="'+esc(x.id)+'">権限を保存</button>'+banButton+'</div>'+(x.banned&&x.banReason?'<div class="adminBanReason">BAN理由：'+esc(x.banReason)+'</div>':'')+'</article>';
+    }).join("")||'<div class="adminEmpty">ユーザーがいません。</div>';
+
+    $("adminPostCount").textContent=p.length+"件";
     $("adminPosts").innerHTML=p.map(function(x){
-      return '<div class="card"><b>'+esc(x.title)+'</b> <span class="meta">'+esc(x.author)+" / "+esc(x.type)+'</span> <button type="button" data-delete="'+esc(x.id)+'">削除</button></div>';
-    }).join("")||"<p>作品なし</p>";
-    document.querySelectorAll("[data-delete]").forEach(function(btn){
-      btn.addEventListener("click",function(){del(btn.getAttribute("data-delete"));});
-    });
+      return '<article class="adminPostRow"><div class="adminPostMain"><div class="adminPostTitle">'+esc(x.title)+'</div><div class="adminPostMeta">'+esc(x.author)+'　・　'+esc(x.type)+'　・　👁 '+Number(x.viewsCount||0).toLocaleString()+'</div></div><button type="button" class="adminAction danger" data-delete="'+esc(x.id)+'">削除</button></article>';
+    }).join("")||'<div class="adminEmpty">作品がありません。</div>';
+
+    document.querySelectorAll("[data-delete]").forEach(function(btn){btn.addEventListener("click",function(){del(btn.getAttribute("data-delete"));});});
     document.querySelectorAll("[data-save-perm]").forEach(function(btn){
       btn.addEventListener("click",async function(){
         var uid=btn.getAttribute("data-save-perm");
         var permissions=Array.from(document.querySelectorAll('[data-perm-user="'+uid+'"]:checked')).map(function(x){return x.value;});
-        try{await api("/api/admin/users/"+encodeURIComponent(uid)+"/permissions",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({permissions:permissions})});await adminLoad();}catch(e){alert(e.message);}
+        try{btn.disabled=true;await api("/api/admin/users/"+encodeURIComponent(uid)+"/permissions",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({permissions:permissions})});await adminLoad();}catch(e){alert(e.message);}finally{btn.disabled=false;}
       });
     });
     document.querySelectorAll("[data-ban-user]").forEach(function(btn){
@@ -543,7 +552,13 @@ async function adminLoad(){
         try{await api("/api/admin/users/"+encodeURIComponent(btn.getAttribute("data-unban-user"))+"/unban",{method:"POST"});await adminLoad();}catch(e){alert(e.message);}
       });
     });
-  }catch(e){console.error(e);}
+    document.querySelectorAll("[data-admin-jump]").forEach(function(btn){
+      btn.onclick=function(){var target=$(btn.getAttribute("data-admin-jump"));if(target)target.scrollIntoView({behavior:"smooth",block:"start"});};
+    });
+  }catch(e){
+    console.error(e);
+    if($("stats"))$("stats").innerHTML='<div class="adminError">管理データを取得できませんでした：'+esc(e.message)+'</div>';
+  }
 }
 
 async function del(id){
