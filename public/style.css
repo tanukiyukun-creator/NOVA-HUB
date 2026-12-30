@@ -696,3 +696,63 @@ body.viewerZoomedOpen{overflow:hidden}
 
 /* Comment layout fix */
 .youtubeComments{min-width:0;max-width:100%;overflow:hidden}.youtubeComments #commentList{min-width:0;max-width:100%;overflow:hidden}.comment{min-width:0;max-width:100%;overflow:hidden;padding:12px 0;border-top:1px solid #20283a}.commentHeader{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}.commentHeader b{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.commentAvatar{width:32px;height:32px;min-width:32px;border-radius:50%;object-fit:cover;background:#272727;display:block}.commentAvatarFallback{display:grid;place-items:center;font-size:16px}.comment p{margin:7px 0 0 40px;max-width:calc(100% - 40px);overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;line-height:1.5}.commentDelete{margin-left:auto;flex:none;border:0;background:transparent;color:#aaa;padding:5px 8px;font-size:12px}.commentForm{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}.commentForm input{min-width:0;flex:1;width:auto}.commentForm button{flex:none}@media(max-width:650px){.commentForm{gap:6px}.commentForm button{padding:9px 11px}}
+
+
+/* ===== Superadmin management screen ===== */
+.adminShell{width:min(1200px,100%);margin:0 auto;padding:24px 0 50px}
+.adminHero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 26px;margin-bottom:14px;border:1px solid #273044;border-radius:16px;background:linear-gradient(135deg,#111827,#0d121b)}
+.adminHero h2{margin:4px 0 6px;font-size:28px}
+.adminHero p{margin:0;color:#9aa6bb}
+.adminStatus{flex:none;padding:8px 12px;border:1px solid #33445d;border-radius:999px;color:#cfe1ff;background:#121b2a;font-size:12px;font-weight:700}
+.adminNav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.adminNav button{border:1px solid #303a4d;background:#111824;color:#dfe5f2;border-radius:10px;padding:10px 15px;cursor:pointer}
+.adminNav button:hover{background:#1a2433}
+.adminSection{scroll-margin-top:80px;margin-top:18px;padding:20px;border:1px solid #252f40;border-radius:16px;background:#0e141e}
+.adminSectionHead{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:16px}
+.adminSectionHead h3{margin:0 0 5px;font-size:19px}
+.adminSectionHead p{margin:0}
+.adminCount{padding:5px 10px;border-radius:999px;background:#182233;color:#aebbd0;font-size:12px;white-space:nowrap}
+.adminStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.adminStatCard{min-width:0;padding:17px;border:1px solid #283347;border-radius:12px;background:#111925}
+.adminStatCard span{display:block;color:#8d99ad;font-size:12px;margin-bottom:8px}
+.adminStatCard strong{display:block;font-size:25px;color:#fff}
+.adminUserList{display:grid;gap:12px}
+.adminUserCard{padding:16px;border:1px solid #283347;border-radius:13px;background:#111925}
+.adminUserTop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.adminUserName{font-size:16px;font-weight:700;color:#fff}
+.adminUserMeta{margin-top:4px;color:#8d99ad;font-size:12px}
+.adminUserId{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#657188;font-size:11px}
+.adminPermTitle{margin:15px 0 8px;color:#aeb8ca;font-size:12px;font-weight:700}
+.adminPerms{display:flex;flex-wrap:wrap;gap:8px}
+.adminPerm{cursor:pointer}
+.adminUserActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid #202a39}
+.adminAction{border:1px solid #354158;border-radius:9px;background:#182131;color:#e7edf8;padding:8px 12px;cursor:pointer}
+.adminAction:hover{filter:brightness(1.12)}
+.adminAction:disabled{opacity:.55;cursor:wait}
+.adminAction.primaryAction{background:#e9edf5;color:#10141b;border-color:#e9edf5;font-weight:700}
+.adminAction.danger{border-color:#63313d;background:#24151a;color:#ffb8c2}
+.adminSelf{padding:8px 4px;color:#748197;font-size:12px}
+.adminBanReason{margin-top:12px;padding:10px 12px;border-radius:9px;background:#25171c;color:#ffb8c2;font-size:12px}
+.adminPostList{display:grid;gap:8px}
+.adminPostRow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 15px;border:1px solid #283347;border-radius:11px;background:#111925}
+.adminPostMain{min-width:0}
+.adminPostTitle{font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adminPostMeta{margin-top:5px;color:#7f8ba0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adminEmpty,.adminError{padding:18px;border:1px dashed #344056;border-radius:11px;color:#8f9bb0;text-align:center}
+.adminError{color:#ffb8c2;border-color:#63313d;background:#24151a}
+@media(max-width:800px){
+  .adminShell{padding:14px 0 35px}
+  .adminHero{align-items:flex-start;flex-direction:column;padding:20px}
+  .adminHero h2{font-size:24px}
+  .adminStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .adminSection{padding:14px;border-radius:13px}
+  .adminStats{grid-template-columns:1fr 1fr;gap:8px}
+  .adminStatCard{padding:13px}
+  .adminStatCard strong{font-size:21px}
+  .adminUserTop{display:block}
+  .adminUserId{display:block;max-width:100%;margin-top:7px}
+  .adminPostRow{align-items:flex-start}
+  .adminPostRow .adminAction{flex:none}
+}
