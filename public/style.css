@@ -985,3 +985,13 @@ body.liveStudioOpen{overflow:hidden}
   .topbar{height:64px!important;}
   .brandIcon{width:60px!important;height:60px!important;min-width:60px!important;min-height:60px!important;border-radius:12px!important;}
 }
+
+/* Final correction: keep the NOVA HUB header icon frame size, enlarge only the mark inside it */
+.topbar{height:64px!important;}
+.brandIcon{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;border-radius:10px!important;overflow:hidden!important;}
+.brandIcon img{width:140%!important;height:140%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;transform:none!important;}
+@media(max-width:750px){
+  .topbar{height:60px!important;}
+  .brandIcon{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;border-radius:9px!important;}
+  .brandIcon img{width:140%!important;height:140%!important;}
+}
