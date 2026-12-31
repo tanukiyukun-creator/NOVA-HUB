@@ -995,3 +995,23 @@ body.liveStudioOpen{overflow:hidden}
   .brandIcon{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;border-radius:9px!important;}
   .brandIcon img{width:140%!important;height:140%!important;}
 }
+
+
+/* YouTube-like live setup / browse separation */
+.liveSetup,.liveBrowse{width:min(820px,100%);margin:0 auto;padding:8px 0 28px}
+.liveSetup h3,.liveBrowse h3{margin:6px 0 8px;font-size:24px}
+.liveSetup>label{display:block;margin-top:16px;color:#dfe6f2;font-weight:600}
+.liveSetup>label input,.liveSetup>label textarea{display:block;width:100%;box-sizing:border-box;margin-top:7px;padding:12px;border:1px solid #354158;border-radius:10px;background:#111824;color:#e7edf8;font:inherit}
+.liveSetup>label textarea{min-height:130px;resize:vertical}
+.liveSetupBlock{margin-top:18px;padding:16px;border:1px solid #283347;border-radius:13px;background:#0d141e}
+.liveSetupBlock>strong{display:block;margin-bottom:4px}
+.liveSetup .liveThumbPicker{margin-top:16px}
+.liveSetup #liveStart{width:100%;margin-top:20px;min-height:46px}
+.liveSetup #liveMsg{min-height:22px}
+.liveBrowseHead{margin-bottom:16px}
+.liveBrowse #activeLives{display:grid;gap:10px}
+@media(max-width:600px){
+  .liveSetup,.liveBrowse{padding:2px 0 20px}
+  .liveSetup h3,.liveBrowse h3{font-size:21px}
+  .liveSetupBlock{padding:13px}
+}
