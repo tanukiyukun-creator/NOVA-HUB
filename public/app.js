@@ -1225,6 +1225,23 @@ function openLiveStudio(title){
   }
   var controls=overlay.querySelector(".liveStudioControls");
   ["liveMsg","liveCameraMode","liveScreenMode","liveDeviceRow","liveStart"].forEach(function(id){var el=$(id);if(el)controls.appendChild(el);});
+  var liveButtons=document.createElement("div");
+  liveButtons.className="liveStudioQuickControls";
+  liveButtons.innerHTML="<button type=\"button\" id=\"liveVideoToggle\" class=\"ghost\">📹 画面OFF</button><button type=\"button\" id=\"liveAudioToggle\" class=\"ghost\">🎙️ ボイスOFF</button>";
+  controls.appendChild(liveButtons);
+  var videoToggle=$("liveVideoToggle"),audioToggle=$("liveAudioToggle");
+  if(videoToggle)videoToggle.onclick=function(){
+    var live=window.__novaLive;if(!live||!live.stream)return;
+    var tracks=live.stream.getVideoTracks(),enabled=tracks.some(function(t){return t.enabled;});
+    tracks.forEach(function(t){t.enabled=!enabled;});
+    videoToggle.textContent=enabled?"📹 画面ON":"📹 画面OFF";
+  };
+  if(audioToggle)audioToggle.onclick=function(){
+    var live=window.__novaLive;if(!live||!live.stream)return;
+    var tracks=live.stream.getAudioTracks(),enabled=tracks.some(function(t){return t.enabled;});
+    tracks.forEach(function(t){t.enabled=!enabled;});
+    audioToggle.textContent=enabled?"🎙️ ボイスON":"🎙️ ボイスOFF";
+  };
   var chat=$("liveHostChat");if(chat)overlay.querySelector(".liveStudioSide").appendChild(chat);
   return overlay;
 }
