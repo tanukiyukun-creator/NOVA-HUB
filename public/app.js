@@ -1239,8 +1239,12 @@ async function startLive(){
     if(liveCaptureMode==="camera"&&settings.deviceId){liveCameraDeviceId=settings.deviceId;var select=$("liveCameraDevice");if(select)select.value=liveCameraDeviceId;}
     var form=new FormData();form.append("title",title);form.append("description",$("liveDesc").value);if(thumbnailFile)form.append("thumbnail",thumbnailFile);
     var d=await api("/api/live/start",{method:"POST",body:form});
+    var preview=$("livePreview");
     openLiveStudio(title);
-    $("livePreview").srcObject=stream;msg.textContent=liveCaptureMode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
+    if(!preview){throw new Error("ライブ映像プレイヤーが見つかりません。ページを再読み込みしてください。");}
+    preview.srcObject=stream;
+    preview.classList.remove("hidden");
+    msg.textContent=liveCaptureMode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room)),peers={};
     var iceConfig=await api("/api/live/config"),iceServers=Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length?iceConfig.iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun.cloudflare.com:3478"}];
     ws.onopen=function(){ws.send(JSON.stringify({type:"host"}));};
