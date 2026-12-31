@@ -793,3 +793,40 @@ body.viewerZoomedOpen{overflow:hidden}
 .adminUserSearch input{width:100%;box-sizing:border-box;padding:11px 13px;border:1px solid #354158;border-radius:10px;background:#111824;color:#e7edf8;font:inherit}
 .adminUserSearch input::placeholder{color:#68758a}
 .adminUserSearch input:focus{outline:2px solid #4c6fff;outline-offset:1px}
+
+/* ===== Easy work management ===== */
+.manageCard{max-width:1100px!important}
+.manageHead{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:16px}
+.manageHead h2{margin-bottom:5px}
+.manageCount{padding:6px 10px;border:1px solid #303a4d;border-radius:999px;background:#111824;color:#aebbd0;font-size:12px;white-space:nowrap}
+.manageToolbar{display:grid;grid-template-columns:minmax(220px,1fr) 150px 170px 150px;gap:9px;margin-bottom:12px}
+.manageSearch{display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #354158;border-radius:10px;background:#111824;color:#8794aa}
+.manageSearch input{width:100%;min-width:0;border:0!important;background:transparent!important;color:#e7edf8!important;padding:11px 0!important;outline:0!important}
+.manageToolbar select{width:100%;box-sizing:border-box;padding:10px 11px;border:1px solid #354158;border-radius:10px;background:#111824;color:#e7edf8}
+.manageBulkBar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;border:1px solid #283347;border-radius:11px;background:#0d141e}
+.manageBulkBar label{display:flex;align-items:center;gap:7px;font-weight:700}
+.manageBulkBar label input{width:auto;margin:0}
+#manageSelectedCount{color:#8f9bb0;font-size:12px}
+.manageBulkActions{display:flex;gap:7px;flex-wrap:wrap;margin-left:auto}
+.manageBulkActions button,.myPostActions button{border:1px solid #354158;border-radius:9px;background:#182131;color:#e7edf8;padding:8px 11px;cursor:pointer}
+.manageBulkActions button:hover,.myPostActions button:hover{filter:brightness(1.12)}
+.manageBulkActions button:disabled{opacity:.45;cursor:not-allowed}
+.manageBulkActions .danger,.myPostActions .danger{border-color:#63313d;background:#24151a;color:#ffb8c2}
+.myPostItem{display:grid;grid-template-columns:22px 150px minmax(0,1fr);gap:14px;align-items:center;padding:12px 0;border-top:1px solid #242e3e}
+.myPostItem.selected{background:#111a28;border-radius:11px;padding-left:8px;padding-right:8px}
+.manageCheck{display:flex;justify-content:center}
+.manageCheck input{width:17px;height:17px;margin:0}
+.myPostThumb{width:150px;height:84px;border-radius:9px;object-fit:cover;background:#111824;display:grid;place-items:center;font-size:28px;overflow:hidden}
+.myPostInfo{min-width:0}
+.manageTitleRow{display:flex;align-items:center;gap:9px;min-width:0}
+.manageTitleRow b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.manageStatus{flex:none;padding:4px 8px;border-radius:999px;font-size:11px}
+.status-public{background:#173324;color:#9be0b2}
+.status-unlisted{background:#332d16;color:#e5d28c}
+.status-private{background:#2b2228;color:#c9a7b5}
+.myPostInfo small{display:block;margin-top:6px;color:#8f9bb0}
+.manageScheduled{margin-left:8px;color:#b7a66e}
+.myPostActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.manageEmpty{padding:28px 12px;text-align:center;color:#8f9bb0;border:1px dashed #344056;border-radius:11px}
+@media(max-width:850px){.manageToolbar{grid-template-columns:1fr 1fr}.manageToolbar .manageSearch{grid-column:1/-1}.manageBulkActions{margin-left:0}}
+@media(max-width:560px){.manageHead{display:block}.manageCount{display:inline-block;margin-top:8px}.manageToolbar{grid-template-columns:1fr}.manageBulkBar{align-items:flex-start}.manageBulkActions{width:100%}.myPostItem{grid-template-columns:22px 92px minmax(0,1fr);gap:9px}.myPostThumb{width:92px;height:66px}.manageTitleRow{display:block}.manageStatus{display:inline-block;margin-top:5px}.myPostActions button{padding:7px 9px;font-size:12px}}
