@@ -1113,13 +1113,13 @@ async function featureOpen(kind){
     try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
     $("communitySend").onclick=async function(){var opts=[$("poll1").value,$("poll2").value].filter(Boolean);await api("/api/community",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("communityBody").value,options:opts})});featureOpen("community")}
   }else if(kind==="live"){
-    feature(me&&["superadmin","creator"].includes(me.role)?"ライブ配信":"配信中のライブ",'<div class="liveStudio"><h3>🔴 配信中のライブ</h3><div id="activeLives">読み込み中…</div>'+(me&&["superadmin","creator"].includes(me.role)?'<hr><p class="muted">カメラ配信または端末画面の共有でライブ配信できます。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video>':'<p class="muted">現在配信中のライブを選択すると視聴できます。</p>')+'</div>');
+    feature(me&&["superadmin","creator"].includes(me.role)?"ライブ配信":"配信中のライブ",'<div class="liveStudio"><h3>🔴 配信中のライブ</h3><div id="activeLives">読み込み中…</div>'+(me&&["superadmin","creator"].includes(me.role)?'<hr><p class="muted">カメラ配信または端末画面の共有でライブ配信できます。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><label class="liveThumbPicker"><span>🖼️ 配信サムネイル（任意）</span><input id="liveThumbnail" type="file" accept="image/*"><small>設定しない場合はプレイヤーのアイコンがサムネイルになります。</small></label><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video>':'<p class="muted">現在配信中のライブを選択すると視聴できます。</p>')+'</div>');
     $("liveStart").onclick=startLive;
     $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");};
     $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");};
     try{
       var ld=await api("/api/live");
-      $("activeLives").innerHTML=ld.lives.length?ld.lives.map(function(x){return '<button type="button" class="featurePost" data-live-room="'+esc(x.room)+'"><b>🔴 '+esc(x.title)+'</b><small>@'+esc(x.author)+'　👥 '+Number(x.viewers||0)+'　👁 '+Number(x.viewsCount||0)+'</small></button>';}).join(""):"<p class='muted'>現在配信中のライブはありません。</p>";
+      $("activeLives").innerHTML=ld.lives.length?ld.lives.map(function(x){var thumb=x.thumbnailUrl||x.avatarUrl||"";var media=thumb?'<img class="liveCardThumb" src="'+esc(thumb)+'" alt="">':'<div class="liveCardThumb liveCardThumbFallback">👤</div>';return '<button type="button" class="featurePost liveFeaturePost" data-live-room="'+esc(x.room)+'">'+media+'<span class="liveCardInfo"><b>🔴 '+esc(x.title)+'</b><small>@'+esc(x.author)+'　👥 '+Number(x.viewers||0)+'　👁 '+Number(x.viewsCount||0)+'</small></span></button>';}).join(""):"<p class='muted'>現在配信中のライブはありません。</p>";
       $("activeLives").querySelectorAll("[data-live-room]").forEach(function(b){b.onclick=function(){var live=ld.lives.find(function(x){return String(x.room)===String(b.dataset.liveRoom)});if(live)openLiveViewer({id:live.id,title:live.title,author:live.author,liveRoom:live.room,description:live.description,viewsCount:live.viewsCount});};});
     }catch(e){$("activeLives").textContent="ライブ一覧を取得できませんでした: "+e.message;}
   }
@@ -1127,6 +1127,7 @@ async function featureOpen(kind){
 let liveCaptureMode="camera";
 async function startLive(){
   var msg=$("liveMsg"),title=$("liveTitle").value.trim()||"NOVA HUB ライブ";
+  var thumbnailInput=$("liveThumbnail"),thumbnailFile=thumbnailInput&&thumbnailInput.files&&thumbnailInput.files[0]?thumbnailInput.files[0]:null;
   try{
     var stream;
     if(liveCaptureMode==="screen"){
@@ -1135,7 +1136,7 @@ async function startLive(){
     }else{
       stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
     }
-    var d=await api("/api/live/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title,description:$("liveDesc").value})});
+    var form=new FormData();form.append("title",title);form.append("description",$("liveDesc").value);if(thumbnailFile)form.append("thumbnail",thumbnailFile);var d=await api("/api/live/start",{method:"POST",body:form});
     $("livePreview").srcObject=stream;
     msg.textContent="配信中…";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room));
@@ -1189,7 +1190,7 @@ async function startLive(){
 }
 async function openLiveViewer(p){
   var modal=$("viewerModal"),body=$("viewerBody");
-  body.innerHTML='<div class="liveViewer"><video id="liveRemote" autoplay playsinline controls></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div><div class="liveChat"><h3>ライブ</h3><div id="liveChatList"></div><div><input id="liveChatInput" maxlength="200" placeholder="メッセージ"><button id="liveChatSend">送信</button></div></div></div>';
+  body.innerHTML='<div class="liveViewer"><video id="liveRemote" autoplay playsinline controls poster="'+esc(p.thumbnailUrl||p.avatarUrl||"")+'"></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div><div class="liveChat"><h3>ライブ</h3><div id="liveChatList"></div><div><input id="liveChatInput" maxlength="200" placeholder="メッセージ"><button id="liveChatSend">送信</button></div></div></div>';
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
   var remote=$("liveRemote"),status=$("liveConnectionStatus");
   var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(p.liveRoom));
