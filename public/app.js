@@ -57,13 +57,14 @@ function startBanMonitor(){
 }
 
 function show(id){
-  if(!me && id!=="auth") id="auth";
+  if(!me && id!=="auth" && id!=="bugReport") id="auth";
   closeWork();
-  ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden");});
+  ["home","authPage","create","manage","profile","admin","bugReport"].forEach(function(x){if($(x))$(x).classList.add("hidden");});
   if(featureBox)featureBox.classList.add("hidden");
   $(id==="auth"?"authPage":id).classList.remove("hidden");
   if((id==="create"||id==="manage") && !(me&&["superadmin","creator"].includes(me.role))){show("home");return;}
   if(id==="admin" && !(me&&me.role==="superadmin")){show("home");return;}
+  if(id==="bugReport"){initBugReportForm();}
   if(id==="home") load();
   if(id==="manage") manageLoad();
   if(id==="profile") loadProfile();
@@ -667,6 +668,7 @@ async function adminLoad(){
     var s=await api("/api/admin/stats");
     var u=await api("/api/admin/users");
     var p=(await api("/api/admin/posts")).posts||[];
+    var reports=(await api("/api/bug-reports")).reports||[];
 
     var statLabels={users:"ユーザー",posts:"作品",comments:"コメント",views:"総再生数",subscriptions:"フォロー",reports:"通報"};
     $("stats").innerHTML=Object.keys(s).map(function(k){
@@ -747,6 +749,32 @@ async function adminLoad(){
     [adminPostSearch,adminPostType,adminPostVisibility,adminPostSort].forEach(function(el){if(el)el.addEventListener("input",renderAdminPosts);if(el)el.addEventListener("change",renderAdminPosts);});
     renderAdminPosts();
 
+    function renderAdminReports(){
+      var list=reports;
+      $("adminReportCount").textContent=list.length+"件";
+      $("adminReports").innerHTML=list.map(function(x){
+        var statusLabel={open:"未対応",checking:"確認中",resolved:"対応済み"}[x.status]||"未対応";
+        var statusOptions=["open","checking","resolved"].map(function(s){
+          var label={open:"未対応",checking:"確認中",resolved:"対応済み"}[s];
+          return '<option value="'+s+'" '+(x.status===s?"selected":"")+'>'+label+'</option>';
+        }).join("");
+        var shot=x.screenshotUrl?'<a class="adminReportImageLink" href="'+esc(x.screenshotUrl)+'" target="_blank" rel="noopener">スクリーンショットを見る</a>':"";
+        return '<article class="adminReportCard"><div class="adminReportTop"><div><div class="adminReportTitle">'+esc(x.title)+'</div><div class="adminReportMeta">'+esc(x.username||"ゲスト")+' ・ '+esc(x.pageName||"ページ不明")+' ・ '+esc(x.createdAt||"")+'</div></div><span class="adminReportStatus">'+statusLabel+'</span></div><p class="adminReportBody">'+esc(x.description)+'</p><div class="adminReportMeta">端末: '+esc(x.device||"不明")+' ・ ブラウザ: '+esc(x.browser||"不明")+'</div><div class="adminReportMeta">発生ページ: '+esc(x.pageUrl||"")+'</div>'+shot+'<div class="adminReportActions"><select data-report-status="'+esc(x.id)+'">'+statusOptions+'</select><button type="button" class="adminAction primaryAction" data-report-save="'+esc(x.id)+'">状態を保存</button></div></article>';
+      }).join("")||'<div class="adminEmpty">不具合・バグ報告はありません。</div>';
+    }
+    renderAdminReports();
+    document.querySelectorAll("[data-report-save]").forEach(function(btn){
+      btn.addEventListener("click",async function(){
+        var rid=btn.getAttribute("data-report-save");
+        var select=document.querySelector('[data-report-status="'+rid+'"]');
+        try{
+          btn.disabled=true;
+          await api("/api/bug-reports/"+encodeURIComponent(rid),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:select?select.value:"open"})});
+          var rr=await api("/api/bug-reports");reports=rr.reports||[];renderAdminReports();
+        }catch(e){alert(e.message);}finally{btn.disabled=false;}
+      });
+    });
+
     document.querySelectorAll("[data-save-role]").forEach(function(btn){
       btn.addEventListener("click",async function(){
         var uid=btn.getAttribute("data-save-role");
@@ -783,6 +811,30 @@ async function del(id){
   if(!confirm("削除しますか？"))return;
   await api("/api/admin/posts/"+encodeURIComponent(id),{method:"DELETE"});
   await load();await adminLoad();
+}
+
+function initBugReportForm(){
+  var title=$("bugReportTitle"),desc=$("bugReportDescription"),file=$("bugReportScreenshot"),name=$("bugReportFileName"),msg=$("bugReportMsg"),btn=$("bugReportSubmit"),page=$("bugReportPageName");
+  if(page)page.textContent=document.title||"NOVA HUB";
+  if(file&&name&&!file.dataset.bound){file.dataset.bound="1";file.onchange=function(){name.textContent=file.files&&file.files[0]?file.files[0].name:"画像を選択していません";};}
+  if(btn&&!btn.dataset.bound){btn.dataset.bound="1";btn.onclick=async function(){
+    if(!title.value.trim()||!desc.value.trim()){msg.textContent="件名と不具合の内容を入力してください。";return;}
+    btn.disabled=true;msg.textContent="送信中…";
+    try{
+      var fd=new FormData();
+      fd.append("title",title.value.trim());
+      fd.append("description",desc.value.trim());
+      fd.append("pageUrl",location.href);
+      fd.append("pageName",document.title||"NOVA HUB");
+      fd.append("device",navigator.platform||"");
+      fd.append("browser",navigator.userAgent||"");
+      if(file&&file.files&&file.files[0])fd.append("screenshot",file.files[0]);
+      await api("/api/bug-reports",{method:"POST",body:fd});
+      title.value="";desc.value="";if(file)file.value="";if(name)name.textContent="画像を選択していません";
+      msg.textContent="不具合・バグ報告を送信しました。ありがとうございます。";
+    }catch(e){msg.textContent="送信できませんでした: "+e.message;}
+    finally{btn.disabled=false;}
+  };}
 }
 
 document.addEventListener("DOMContentLoaded",function(){
@@ -944,7 +996,7 @@ function ensureFeatureBox(){
 function feature(title,html){
   closeWork();
   var b=ensureFeatureBox();$("featureTitle").textContent=title;$("featureContent").innerHTML=html;
-  ["home","authPage","create","manage","profile","admin"].forEach(function(x){if($(x))$(x).classList.add("hidden")});
+  ["home","authPage","create","manage","profile","admin","bugReport"].forEach(function(x){if($(x))$(x).classList.add("hidden")});
   b.classList.remove("hidden");closeMenu();return b;
 }
 async function featureOpen(kind){
