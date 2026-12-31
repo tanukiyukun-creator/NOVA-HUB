@@ -1188,8 +1188,7 @@ async function startLive(){
   }catch(e){msg.textContent="ライブを開始できませんでした: "+e.message;}
 }
 async function openLiveViewer(p){
-  var modal=$("viewerModal"),body=$("viewerBody"),title=$("viewerTitle");
-  title.textContent=p.title;
+  var modal=$("viewerModal"),body=$("viewerBody");
   body.innerHTML='<div class="liveViewer"><video id="liveRemote" autoplay playsinline controls></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div><div class="liveChat"><h3>ライブ</h3><div id="liveChatList"></div><div><input id="liveChatInput" maxlength="200" placeholder="メッセージ"><button id="liveChatSend">送信</button></div></div></div>';
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
   var remote=$("liveRemote"),status=$("liveConnectionStatus");
