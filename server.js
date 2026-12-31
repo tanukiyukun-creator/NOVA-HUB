@@ -1055,7 +1055,7 @@ app.get("/api/admin/posts",admin,async(req,res)=>{
   }
   res.json({posts:[...posts].sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))});
 });
-app.post("/api/bug-reports",async(req,res)=>{
+app.post("/api/bug-reports",memoryUpload.single("screenshot"),async(req,res)=>{
   const title=String(req.body?.title||"").trim().slice(0,120);
   const description=String(req.body?.description||"").trim().slice(0,5000);
   const pageUrl=String(req.body?.pageUrl||"").slice(0,1000);
@@ -1067,11 +1067,19 @@ app.post("/api/bug-reports",async(req,res)=>{
   const u=us.find(x=>x.id===req.session.uid);
   const username=u?.username||"ゲスト";
   const userId=u?.id||null;
-  const report={id:id(),userId,username,title,description,pageUrl,pageName,device,browser,screenshotUrl:null,status:"open",createdAt:new Date().toISOString()};
+  let screenshotUrl=null;
+  if(req.file){
+    try{
+      if(!useCloudinary)throw new Error("画像保存先が設定されていません");
+      const stored=await uploadToStorage(req.file.buffer,req.file.mimetype,"bug-reports",req.file.originalname);
+      screenshotUrl=stored.secure_url;
+    }catch(e){return res.status(500).json({error:"スクリーンショットを保存できませんでした"});}
+  }
+  const report={id:id(),userId,username,title,description,pageUrl,pageName,device,browser,screenshotUrl,status:"open",createdAt:new Date().toISOString()};
   if(useDB){
     await pool.query(
       "INSERT INTO bug_reports(id,user_id,username,title,description,page_url,page_name,device,browser,screenshot_url,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-      [report.id,userId,username,title,description,pageUrl,pageName,device,browser,null,"open"]
+      [report.id,userId,username,title,description,pageUrl,pageName,device,browser,screenshotUrl,"open"]
     );
   }else{
     const reports=read("bug_reports.json",[]);
