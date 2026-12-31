@@ -926,3 +926,6 @@ body.liveStudioOpen{overflow:hidden}
 .brandIcon{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;padding:0!important;background:transparent!important;border-radius:12px!important;overflow:hidden!important;flex:none!important}
 .brandIcon img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;display:block!important}
 @media(max-width:750px){.brandIcon{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;border-radius:10px!important}}
+
+/* Fill the header icon frame more completely */
+.brandIcon img{transform:scale(1.12)!important;transform-origin:center center!important}
