@@ -921,3 +921,8 @@ body.liveStudioOpen{overflow:hidden}
  .liveStudioSide{padding:10px}
  .liveStudioSide #liveHostChatList{max-height:130px}
 }
+
+/* NOVA HUB header icon: preserve the square app icon without distortion */
+.brandIcon{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;padding:0!important;background:transparent!important;border-radius:12px!important;overflow:hidden!important;flex:none!important}
+.brandIcon img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;display:block!important}
+@media(max-width:750px){.brandIcon{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;border-radius:10px!important}}
