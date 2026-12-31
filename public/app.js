@@ -719,12 +719,34 @@ async function adminLoad(){
     }
     renderAdminUsers();
 
-    $("adminPostCount").textContent=p.length+"件";
-    $("adminPosts").innerHTML=p.map(function(x){
-      return '<article class="adminPostRow"><div class="adminPostMain"><div class="adminPostTitle">'+esc(x.title)+'</div><div class="adminPostMeta">'+esc(x.author)+'　・　'+esc(x.type)+'　・　👁 '+Number(x.viewsCount||0).toLocaleString()+'</div></div><button type="button" class="adminAction danger" data-delete="'+esc(x.id)+'">削除</button></article>';
-    }).join("")||'<div class="adminEmpty">作品がありません。</div>';
+    var adminPostSearch=$("adminPostSearch"),adminPostType=$("adminPostType"),adminPostVisibility=$("adminPostVisibility"),adminPostSort=$("adminPostSort");
+    function renderAdminPosts(){
+      var q=String(adminPostSearch?.value||"").trim().toLowerCase();
+      var type=String(adminPostType?.value||"");
+      var visibility=String(adminPostVisibility?.value||"");
+      var sort=String(adminPostSort?.value||"new");
+      var list=p.filter(function(x){
+        var hit=!q||String(x.title||"").toLowerCase().includes(q)||String(x.author||"").toLowerCase().includes(q)||String(x.id||"").toLowerCase().includes(q);
+        return hit&&(!type||x.type===type)&&(!visibility||String(x.visibility||"public")===visibility);
+      }).sort(function(a,b){
+        if(sort==="old")return String(a.createdAt||"").localeCompare(String(b.createdAt||""));
+        if(sort==="views")return Number(b.viewsCount||0)-Number(a.viewsCount||0);
+        if(sort==="title")return String(a.title||"").localeCompare(String(b.title||""),"ja");
+        return String(b.createdAt||"").localeCompare(String(a.createdAt||""));
+      });
+      $("adminPostCount").textContent=list.length+"件 / 全"+p.length+"件";
+      $("adminPosts").innerHTML=list.map(function(x){
+        var thumb=x.thumbnailUrl||((x.fileUrls&&x.fileUrls[0])||x.fileUrl)||"";
+        var vis={public:"公開",unlisted:"限定公開",private:"非公開"}[x.visibility||"public"]||"公開";
+        var image=thumb?'<img class="adminPostThumb" src="'+esc(thumb)+'" alt="">':'<div class="adminPostThumb adminPostThumbEmpty">'+({video:"🎬",game:"🎮",manga:"📖",image:"🖼️"}[x.type]||"作品")+'</div>';
+        return '<article class="adminPostRow adminPostManageRow">'+image+'<div class="adminPostMain"><div class="adminPostTitle">'+esc(x.title)+'</div><div class="adminPostMeta">'+esc(x.author||"不明")+' ・ '+esc(x.type||"")+ ' ・ '+vis+' ・ 👁 '+Number(x.viewsCount||0).toLocaleString()+'</div><div class="adminPostId">ID: '+esc(x.id)+'</div></div><div class="adminPostManageActions"><button type="button" class="adminAction" data-admin-open="'+esc(x.id)+'">開く</button><button type="button" class="adminAction danger" data-delete="'+esc(x.id)+'">削除</button></div></article>';
+      }).join("")||'<div class="adminEmpty">条件に一致する作品がありません。</div>';
+      document.querySelectorAll("[data-delete]").forEach(function(btn){btn.addEventListener("click",function(){del(btn.getAttribute("data-delete"));});});
+      document.querySelectorAll("[data-admin-open]").forEach(function(btn){btn.addEventListener("click",function(){var x=p.find(function(v){return String(v.id)===String(btn.getAttribute("data-admin-open"));});if(x)openViewer(x.id);});});
+    }
+    [adminPostSearch,adminPostType,adminPostVisibility,adminPostSort].forEach(function(el){if(el)el.addEventListener("input",renderAdminPosts);if(el)el.addEventListener("change",renderAdminPosts);});
+    renderAdminPosts();
 
-    document.querySelectorAll("[data-delete]").forEach(function(btn){btn.addEventListener("click",function(){del(btn.getAttribute("data-delete"));});});
     document.querySelectorAll("[data-save-role]").forEach(function(btn){
       btn.addEventListener("click",async function(){
         var uid=btn.getAttribute("data-save-role");
