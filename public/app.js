@@ -78,6 +78,8 @@ function update(){
   if(adminMenu)adminMenu.classList.toggle("hidden",!(me&&me.role==="superadmin"));
   var navCreate=$("navCreate");
   if(navCreate)navCreate.classList.toggle("hidden",!canCreate);
+  var liveMenu=$("menuLive");
+  if(liveMenu)liveMenu.classList.toggle("hidden",!canCreate);
   document.querySelectorAll('[data-menu="create"],[data-menu="manage"]').forEach(function(btn){
     btn.classList.toggle("hidden",!canCreate);
   });
@@ -1001,6 +1003,7 @@ function feature(title,html){
 }
 async function featureOpen(kind){
   if(!me){show("auth");return;}
+  if(kind==="live" && !["superadmin","creator"].includes(me.role)){show("home");return;}
   if(kind==="notifications"){
     var b=feature("通知","<p class='muted'>チャンネル登録やライブ開始などの通知。</p><div id='featureList'>読み込み中…</div>");
     try{var d=await api("/api/notifications");$("featureList").innerHTML=d.notifications.length?d.notifications.map(function(n){return "<div class='featureItem'><b>"+esc(n.title)+"</b><p>"+esc(n.body)+"</p><small>"+esc(n.createdAt||"")+"</small></div>"}).join(""):"<p class='muted'>通知はありません。</p>";await api("/api/notifications/read",{method:"POST"});}catch(e){$("featureList").textContent=e.message}
