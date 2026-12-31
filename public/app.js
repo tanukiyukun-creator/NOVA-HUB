@@ -690,6 +690,28 @@ async function adminLoad(){
       $("adminStorageBarFill").style.width="0%";
     }
 
+    var notifyTarget=$("adminNotifyTarget"),notifyUserWrap=$("adminNotifyUserWrap"),notifyUser=$("adminNotifyUser"),notifyTitle=$("adminNotifyTitle"),notifyBody=$("adminNotifyBody"),notifySend=$("adminNotifySend"),notifyMsg=$("adminNotifyMsg");
+    if(notifyTarget){
+      notifyTarget.onchange=function(){if(notifyUserWrap)notifyUserWrap.classList.toggle("hidden",notifyTarget.value!=="user");};
+    }
+    if(notifySend){
+      notifySend.onclick=async function(){
+        var target=notifyTarget?notifyTarget.value:"all";
+        var user=notifyUser?notifyUser.value.trim():"";
+        var title=notifyTitle?notifyTitle.value.trim():"";
+        var body=notifyBody?notifyBody.value.trim():"";
+        if(!title||!body){if(notifyMsg)notifyMsg.textContent="タイトルと本文を入力してください。";return;}
+        if(target==="user"&&!user){if(notifyMsg)notifyMsg.textContent="送信先のユーザー名またはIDを入力してください。";return;}
+        try{
+          notifySend.disabled=true;if(notifyMsg)notifyMsg.textContent="送信中…";
+          var result=await api("/api/admin/notifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target,user,title,body})});
+          if(notifyMsg)notifyMsg.textContent=(result.count||0)+"人に通知を送信しました。";
+          if(notifyTitle)notifyTitle.value="";if(notifyBody)notifyBody.value="";
+        }catch(e){if(notifyMsg)notifyMsg.textContent="送信できませんでした: "+e.message;}
+        finally{notifySend.disabled=false;}
+      };
+    }
+
     var allAdminUsers=u.users||[];
     var searchInput=$("adminUserSearchInput");
     function renderAdminUsers(){
@@ -761,10 +783,17 @@ async function adminLoad(){
           return '<option value="'+s+'" '+(x.status===s?"selected":"")+'>'+label+'</option>';
         }).join("");
         var shot=x.screenshotUrl?'<a class="adminReportImageLink" href="'+esc(x.screenshotUrl)+'" target="_blank" rel="noopener">スクリーンショットを見る</a>':"";
-        return '<article class="adminReportCard"><div class="adminReportTop"><div><div class="adminReportTitle">'+esc(x.title)+'</div><div class="adminReportMeta">'+esc(x.username||"ゲスト")+' ・ '+esc(x.pageName||"ページ不明")+' ・ '+esc(x.createdAt||"")+'</div></div><span class="adminReportStatus">'+statusLabel+'</span></div><p class="adminReportBody">'+esc(x.description)+'</p><div class="adminReportMeta">端末: '+esc(x.device||"不明")+' ・ ブラウザ: '+esc(x.browser||"不明")+'</div><div class="adminReportMeta">発生ページ: '+esc(x.pageUrl||"")+'</div>'+shot+'<div class="adminReportActions"><select data-report-status="'+esc(x.id)+'">'+statusOptions+'</select><button type="button" class="adminAction primaryAction" data-report-save="'+esc(x.id)+'">状態を保存</button></div></article>';
+        return '<article class="adminReportCard"><div class="adminReportTop"><div><div class="adminReportTitle">'+esc(x.title)+'</div><div class="adminReportMeta">'+esc(x.username||"ゲスト")+' ・ '+esc(x.pageName||"ページ不明")+' ・ '+esc(x.createdAt||"")+'</div></div><span class="adminReportStatus">'+statusLabel+'</span></div><p class="adminReportBody">'+esc(x.description)+'</p><div class="adminReportMeta">端末: '+esc(x.device||"不明")+' ・ ブラウザ: '+esc(x.browser||"不明")+'</div><div class="adminReportMeta">発生ページ: '+esc(x.pageUrl||"")+'</div>'+shot+'<div class="adminReportActions"><select data-report-status="'+esc(x.id)+'">'+statusOptions+'</select><button type="button" class="adminAction primaryAction" data-report-save="'+esc(x.id)+'">状態を保存</button><button type="button" class="adminAction danger" data-report-delete="'+esc(x.id)+'">削除</button></div></article>';
       }).join("")||'<div class="adminEmpty">不具合・バグ報告はありません。</div>';
     }
     renderAdminReports();
+    document.querySelectorAll("[data-report-delete]").forEach(function(btn){
+      btn.addEventListener("click",async function(){
+        var rid=btn.getAttribute("data-report-delete");
+        if(!confirm("この通報を削除しますか？"))return;
+        try{btn.disabled=true;await api("/api/bug-reports/"+encodeURIComponent(rid),{method:"DELETE"});var rr=await api("/api/bug-reports");reports=rr.reports||[];renderAdminReports();}catch(e){alert(e.message);}finally{btn.disabled=false;}
+      });
+    });
     document.querySelectorAll("[data-report-save]").forEach(function(btn){
       btn.addEventListener("click",async function(){
         var rid=btn.getAttribute("data-report-save");
