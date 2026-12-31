@@ -1026,6 +1026,15 @@ app.post("/api/profile",login,(useCloudinary?memoryUpload:upload).single("avatar
   }
   res.json({ok:true,avatarUrl,bio});
 });
+app.get("/api/admin/posts",admin,async(req,res)=>{
+  // 管理センター専用。公開/非公開/限定公開を含む全作品を返す。
+  // 一般公開用 /api/posts は従来どおり変更しない。
+  if(useDB){
+    const r=await pool.query(`SELECT p.id,p.title,p.description,p.type,p.author,p.author_id AS "authorId",p.file_url AS "fileUrl",p.file_urls AS "fileUrls",p.thumbnail_url AS "thumbnailUrl",p.comments_enabled AS "commentsEnabled",p.views_count AS "viewsCount",p.created_at AS "createdAt",p.visibility AS "visibility",p.scheduled_at AS "scheduledAt",p.chapters AS "chapters",p.subtitle_url AS "subtitleUrl",p.transcript AS "transcript",p.live_room AS "liveRoom",p.is_short AS "isShort",pr.avatar_url AS "avatarUrl" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id ORDER BY p.created_at DESC`);
+    return res.json({posts:r.rows.map(x=>({...x,fileUrls:(()=>{try{const a=JSON.parse(x.fileUrls||"");if(Array.isArray(a)&&a.length)return a;}catch(e){}return x.fileUrl?[x.fileUrl]:[];})(),createdAt:new Date(x.createdAt).toISOString(),scheduledAt:x.scheduledAt?new Date(x.scheduledAt).toISOString():null,commentsEnabled:x.commentsEnabled!==false,viewsCount:Number(x.viewsCount||0),isShort:!!x.isShort}))});
+  }
+  res.json({posts:[...posts].sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))});
+});
 app.get("/api/admin/stats",admin,async(req,res)=>{
   const p=await getPosts();
   const u=await getUsers();
