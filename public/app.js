@@ -79,7 +79,9 @@ function update(){
   var navCreate=$("navCreate");
   if(navCreate)navCreate.classList.toggle("hidden",!canCreate);
   var liveMenu=$("menuLive");
-  if(liveMenu){liveMenu.classList.remove("hidden");liveMenu.textContent=canCreate?"🔴 ライブ配信":"🔴 配信を見る";}
+  if(liveMenu){liveMenu.classList.remove("hidden");liveMenu.textContent="🔴 配信を見る";}
+  var liveStartMenu=$("menuLiveStart");
+  if(liveStartMenu)liveStartMenu.classList.toggle("hidden",!canCreate);
   document.querySelectorAll('[data-menu="create"],[data-menu="manage"]').forEach(function(btn){
     btn.classList.toggle("hidden",!canCreate);
   });
@@ -1112,23 +1114,27 @@ async function featureOpen(kind){
     var b=feature("コミュニティ","<textarea id='communityBody' maxlength='2000' placeholder='コミュニティ投稿を書く'></textarea><input id='poll1' placeholder='投票項目1（任意）'><input id='poll2' placeholder='投票項目2（任意）'><button id='communitySend' class='primary'>投稿</button><hr><div id='featureList'>読み込み中…</div>");
     try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
     $("communitySend").onclick=async function(){var opts=[$("poll1").value,$("poll2").value].filter(Boolean);await api("/api/community",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("communityBody").value,options:opts})});featureOpen("community")}
-  }else if(kind==="live"){
-    feature(me&&["superadmin","creator"].includes(me.role)?"ライブ配信":"配信中のライブ",'<div class="liveStudio"><h3>🔴 配信中のライブ</h3><div id="activeLives">読み込み中…</div>'+(me&&["superadmin","creator"].includes(me.role)?'<hr><p class="muted">配信中でも「カメラ ↔ 画面共有」を切り替えられます。カメラは内蔵・外付けから選択できます。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><label class="liveThumbPicker"><span>🖼️ 配信サムネイル（任意）</span><input id="liveThumbnail" type="file" accept="image/*"><small>設定しない場合はプレイヤーのアイコンがサムネイルになります。</small></label><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><div id="liveDeviceRow" class="liveDeviceRow"><label>カメラ<select id="liveCameraDevice"><option value="">自動選択</option></select></label><button id="liveRefreshDevices" type="button" class="ghost">🔄 カメラ更新</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video><div id="liveHostChat" class="liveChat liveHostChat"><h3>ライブコメント</h3><div id="liveHostChatList"></div><div class="liveChatForm"><input id="liveHostChatInput" maxlength="200" placeholder="コメントを入力"><button id="liveHostChatSend" type="button">送信</button></div></div><div id="liveEndedState" class="liveEndedState hidden"></div>':'<p class="muted">現在配信中のライブを選択すると視聴できます。</p>')+'</div>');
-    $("liveStart").onclick=startLive;
-    $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");if(window.__novaLive)switchLiveSource("camera");};
-    $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveDeviceRow").classList.add("hidden");if(window.__novaLive)switchLiveSource("screen");};
-    $("liveRefreshDevices").onclick=loadLiveCameraDevices;
-    $("liveCameraDevice").onchange=function(){if(window.__novaLive&&liveCaptureMode==="camera")switchLiveSource("camera");};
-    $("liveHostChatSend").onclick=function(){sendLiveHostChat();};
-    $("liveHostChatInput").onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendLiveHostChat();}};
-    loadLiveCameraDevices();
+  }else if(kind==="live"||kind==="liveStart"){
+    var canLiveStart=!!(me&&["superadmin","creator"].includes(me.role));
+    if(kind==="liveStart"&&!canLiveStart){show("home");return;}
+    if(kind==="live"){
+      feature("ライブ配信",'<div class="liveBrowse"><div class="liveBrowseHead"><div class="eyebrow">LIVE</div><h3>🔴 配信中のライブ</h3><p class="muted">現在配信中のライブを選択して視聴できます。</p></div><div id="activeLives">読み込み中…</div></div>');
+    }else{
+      feature("ライブ配信を始める",'<div class="liveSetup"><div class="eyebrow">GO LIVE</div><h3>ライブ配信を設定</h3><p class="muted">YouTubeのライブ配信のように、配信前にタイトル・説明・サムネイル・配信方法を設定します。</p><label>配信タイトル<input id="liveTitle" maxlength="120" placeholder="配信タイトル"></label><label>説明<textarea id="liveDesc" maxlength="2000" placeholder="配信について"></textarea></label><label class="liveThumbPicker"><span>🖼️ 配信サムネイル（任意）</span><input id="liveThumbnail" type="file" accept="image/*"><small>設定しない場合はプレイヤーのアイコンがサムネイルになります。</small></label><div class="liveSetupBlock"><strong>配信方法</strong><p class="muted">カメラまたは画面共有を選択できます。配信開始後も切り替えられます。</p><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><div id="liveDeviceRow" class="liveDeviceRow"><label>カメラ<select id="liveCameraDevice"><option value="">自動選択</option></select></label><button id="liveRefreshDevices" type="button" class="ghost">🔄 カメラ更新</button></div></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p></div>');
+      $("liveStart").onclick=startLive;
+      $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");};
+      $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveDeviceRow").classList.add("hidden");};
+      $("liveRefreshDevices").onclick=loadLiveCameraDevices;
+      $("liveCameraDevice").onchange=function(){liveCameraDeviceId=$("liveCameraDevice").value||"";};
+      loadLiveCameraDevices();
+      return;
+    }
     try{
       var ld=await api("/api/live");
       $("activeLives").innerHTML=ld.lives.length?ld.lives.map(function(x){var thumb=x.thumbnailUrl||x.avatarUrl||"";var media=thumb?'<img class="liveCardThumb" src="'+esc(thumb)+'" alt="">':'<div class="liveCardThumb liveCardThumbFallback">👤</div>';return '<button type="button" class="featurePost liveFeaturePost" data-live-room="'+esc(x.room)+'">'+media+'<span class="liveCardInfo"><b>🔴 '+esc(x.title)+'</b><small>@'+esc(x.author)+'　👥 '+Number(x.viewers||0)+'　👁 '+Number(x.viewsCount||0)+'</small></span></button>';}).join(""):"<p class='muted'>現在配信中のライブはありません。</p>";
       $("activeLives").querySelectorAll("[data-live-room]").forEach(function(b){b.onclick=function(){var live=ld.lives.find(function(x){return String(x.room)===String(b.dataset.liveRoom)});if(live)openLiveViewer({id:live.id,title:live.title,author:live.author,liveRoom:live.room,description:live.description,viewsCount:live.viewsCount,thumbnailUrl:live.thumbnailUrl,avatarUrl:live.avatarUrl});};});
     }catch(e){$("activeLives").textContent="ライブ一覧を取得できませんでした: "+e.message;}
   }
-}
 let liveCaptureMode="camera";
 let liveCameraDeviceId="";
 let liveSwitching=false;
