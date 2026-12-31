@@ -865,3 +865,18 @@ body.viewerZoomedOpen{overflow:hidden}
 }
 
 .notificationItem{padding:16px 18px!important;margin-bottom:14px;border:1px solid rgba(255,255,255,.12);border-radius:12px}.notificationTitle{font-size:17px;font-weight:700;margin-bottom:10px;line-height:1.5}.notificationBody{font-size:15px;line-height:1.8;white-space:pre-wrap}.notificationItem small{display:block;margin-top:10px;opacity:.65}
+
+
+/* ライブ配信サムネイル */
+.liveThumbPicker{display:flex;flex-direction:column;gap:6px;margin:10px 0 14px;padding:12px;border:1px solid #2b3445;border-radius:12px;background:#101622;cursor:pointer}
+.liveThumbPicker span{font-weight:700}
+.liveThumbPicker small{color:#8f9caf;font-size:12px}
+.liveThumbPicker input{max-width:100%}
+.liveFeaturePost{display:flex;align-items:center;gap:12px;text-align:left}
+.liveCardThumb{width:120px;height:68px;flex:0 0 120px;object-fit:cover;border-radius:8px;background:#0b1018}
+.liveCardThumbFallback{display:flex;align-items:center;justify-content:center;font-size:28px}
+.liveCardInfo{min-width:0;display:flex;flex-direction:column;gap:5px}
+.liveCardInfo b,.liveCardInfo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.liveCardInfo small{color:#8f9caf}
+.liveViewer video[poster]{object-fit:contain}
+@media(max-width:600px){.liveCardThumb{width:96px;height:60px;flex-basis:96px}}
