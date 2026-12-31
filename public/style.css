@@ -969,3 +969,10 @@ body.liveStudioOpen{overflow:hidden}
 @media(max-width:750px){
   .brandIcon{width:46px!important;height:46px!important;min-width:46px!important;min-height:46px!important;border-radius:10px!important;}
 }
+
+/* NOVA HUB app-internal header icon: larger */
+.brandIcon{width:58px!important;height:58px!important;min-width:58px!important;min-height:58px!important;border-radius:12px!important;}
+.brandIcon img{width:118%!important;height:118%!important;object-fit:cover!important;object-position:center!important;}
+@media(max-width:750px){
+  .brandIcon{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;border-radius:11px!important;}
+}
