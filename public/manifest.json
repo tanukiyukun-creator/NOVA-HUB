@@ -4,14 +4,14 @@
   "start_url":"/",
   "scope":"/",
   "display":"standalone",
-  "background_color":"#ffffff",
-  "theme_color":"#0f0f0f",
+  "background_color":"#0b0f18",
+  "theme_color":"#0b0f18",
   "icons":[
     {
-      "src":"/icon.webp?v=20261231-05",
-      "sizes":"256x256",
+      "src":"/icon.webp?v=20261231-mark-only",
+      "sizes":"512x512",
       "type":"image/webp",
-      "purpose":"any maskable"
+      "purpose":"any"
     }
   ]
 }
