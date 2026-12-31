@@ -543,8 +543,17 @@ async function adminLoad(){
       $("adminStorageBarFill").style.width="0%";
     }
 
-    $("adminUserCount").textContent=u.users.length+"人";
-    $("users").innerHTML=u.users.map(function(x){
+    var allAdminUsers=u.users||[];
+    var searchInput=$("adminUserSearchInput");
+    function renderAdminUsers(){
+      var query=String(searchInput?searchInput.value:"").trim().toLowerCase();
+      var filtered=allAdminUsers.filter(function(x){
+        if(!query)return true;
+        return String(x.username||"").toLowerCase().indexOf(query)>=0
+          || String(x.id||"").toLowerCase().indexOf(query)>=0;
+      });
+      $("adminUserCount").textContent=(query?filtered.length+"人 / "+allAdminUsers.length+"人":allAdminUsers.length+"人");
+      $("users").innerHTML=filtered.map(function(x){
       var role=String(x.role||"viewer");
       var roleLabel=String(x.roleLabel||({superadmin:"SUPER ADMIN",creator:"CREATOR",viewer:"VIEWER"}[role]||"VIEWER"));
       var options=["superadmin","creator","viewer"].map(function(r){
@@ -559,7 +568,13 @@ async function adminLoad(){
         ? '<img class="adminUserAvatar" src="/api/profile/'+encodeURIComponent(x.username)+'/avatar" alt="">'
         : '<span class="adminUserAvatar adminUserAvatarFallback">👤</span>';
       return '<article class="adminUserCard"><div class="adminUserTop"><div class="adminUserIdentity">'+adminAvatar+'<div><div class="adminUserName">'+esc(x.username)+'</div><div class="adminUserMeta">'+esc(roleLabel)+' ・ '+(x.banned?"🚫 BAN中":"● ACTIVE")+'</div></div></div><span class="adminUserId">ID: '+esc(x.id)+'</span></div><div class="adminPermTitle">ロール</div><select class="adminRoleSelect" data-role-user="'+esc(x.id)+'">'+options+'</select><div class="adminUserActions"><button type="button" class="adminAction primaryAction" data-save-role="'+esc(x.id)+'">ロールを保存</button>'+banButton+'</div>'+(x.banned&&x.banReason?'<div class="adminBanReason">BAN理由：'+esc(x.banReason)+'</div>':'')+'</article>';
-    }).join("")||'<div class="adminEmpty">ユーザーがいません。</div>';
+    }).join("")||(query?'<div class="adminEmpty">「'+esc(query)+'」に一致するユーザーがいません。</div>':'<div class="adminEmpty">ユーザーがいません。</div>');
+    }
+
+    if(searchInput){
+      searchInput.oninput=renderAdminUsers;
+    }
+    renderAdminUsers();
 
     $("adminPostCount").textContent=p.length+"件";
     $("adminPosts").innerHTML=p.map(function(x){
