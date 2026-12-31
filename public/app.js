@@ -839,7 +839,7 @@ function initBugReportForm(){
 
 document.addEventListener("DOMContentLoaded",function(){
   var menuButton=document.querySelector(".menuBtn");
-  if(menuButton)menuButton.addEventListener("click",function(){if(me)$("sideMenu").classList.remove("hidden");else show("auth");});
+  if(menuButton)menuButton.addEventListener("click",function(){$("sideMenu").classList.remove("hidden");});
   if($("sideMenuClose"))$("sideMenuClose").addEventListener("click",closeMenu);
   if($("sideMenuBackdrop"))$("sideMenuBackdrop").addEventListener("click",closeMenu);
   document.querySelectorAll("[data-feature]").forEach(function(b){b.addEventListener("click",function(){featureOpen(b.getAttribute("data-feature"));});});
