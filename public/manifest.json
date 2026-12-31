@@ -7,6 +7,6 @@
   "background_color":"#0f0f0f",
   "theme_color":"#0f0f0f",
   "icons":[
-    {"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+    {"src":"/icon.svg?v=20261231-02","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
   ]
 }
