@@ -1,4 +1,4 @@
-let me=null,register=false,posts=[],feedSort="recommended",currentFilter="";
+let me=null,register=false,posts=[],feedSort="recommended",currentFilter="";\nlet adminEditing=false;
 let viewerPageIndex=0,viewerPageUrls=[],viewerPageType="",viewerPagePostId="";
 let viewCountTimer=null,viewCountDone=false;
 let banMonitorTimer=null,banScreenShown=false;
@@ -266,7 +266,7 @@ async function saveEditPost(){
   Array.from($("editFile").files||[]).forEach(function(f){fd.append("file",f);});
   var thumb=$("editThumbnail").files[0];if(thumb)fd.append("thumbnail",thumb);
   btn.disabled=true;msg.textContent="保存中…";
-  try{await api("/api/posts/"+encodeURIComponent(id),{method:"PUT",body:fd});var ch=[];try{ch=JSON.parse($("editChapters").value||"[]");if(!Array.isArray(ch))ch=[]}catch(e){}await api("/api/posts/"+encodeURIComponent(id)+"/publish-settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visibility:$("editVisibility").value,scheduledAt:$("editScheduledAt").value||null})});await api("/api/posts/"+encodeURIComponent(id)+"/metadata",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chapters:ch,subtitleUrl:$("editSubtitleUrl").value.trim(),transcript:$("editTranscript").value})});closeEditPost();await load();manageLoad();}
+  try{if(adminEditing){await api("/api/admin/posts/"+encodeURIComponent(id),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title,description:$("editDesc").value,commentsEnabled:$("editCommentsEnabled").checked,visibility:$("editVisibility").value,scheduledAt:$("editScheduledAt").value||null})});adminEditing=false;closeEditPost();await adminLoad();}else{await api("/api/posts/"+encodeURIComponent(id),{method:"PUT",body:fd});var ch=[];try{ch=JSON.parse($("editChapters").value||"[]");if(!Array.isArray(ch))ch=[]}catch(e){}await api("/api/posts/"+encodeURIComponent(id)+"/publish-settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visibility:$("editVisibility").value,scheduledAt:$("editScheduledAt").value||null})});await api("/api/posts/"+encodeURIComponent(id)+"/metadata",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chapters:ch,subtitleUrl:$("editSubtitleUrl").value.trim(),transcript:$("editTranscript").value})});closeEditPost();await load();manageLoad();}}
   catch(e){msg.textContent="保存できませんでした: "+e.message;}finally{btn.disabled=false;}
 }
 function closeMenu(){var m=$("sideMenu");if(m)m.classList.add("hidden");}
@@ -719,12 +719,68 @@ async function adminLoad(){
     }
     renderAdminUsers();
 
-    $("adminPostCount").textContent=p.length+"件";
-    $("adminPosts").innerHTML=p.map(function(x){
-      return '<article class="adminPostRow"><div class="adminPostMain"><div class="adminPostTitle">'+esc(x.title)+'</div><div class="adminPostMeta">'+esc(x.author)+'　・　'+esc(x.type)+'　・　👁 '+Number(x.viewsCount||0).toLocaleString()+'</div></div><button type="button" class="adminAction danger" data-delete="'+esc(x.id)+'">削除</button></article>';
-    }).join("")||'<div class="adminEmpty">作品がありません。</div>';
+    var allAdminPosts=p.slice();
+    var adminPostSelected=new Set();
+    var adminPostSearch=$("adminPostSearch"),adminPostType=$("adminPostTypeFilter"),adminPostStatus=$("adminPostStatusFilter"),adminPostSort=$("adminPostSort"),adminPostSelectAll=$("adminPostSelectAll");
+    function adminPostLabelType(type){return ({video:"動画",game:"ゲーム",manga:"漫画",image:"画像"}[type]||type||"不明");}
+    function adminPostLabelStatus(v){return ({public:"公開",unlisted:"限定公開",private:"非公開"}[v]||"非公開");}
+    function renderAdminPosts(){
+      var q=String(adminPostSearch?adminPostSearch.value:"").trim().toLowerCase();
+      var type=String(adminPostType?adminPostType.value:"");
+      var status=String(adminPostStatus?adminPostStatus.value:"");
+      var sort=String(adminPostSort?adminPostSort.value:"new");
+      var filtered=allAdminPosts.filter(function(x){
+        var text=String(x.title||"")+" "+String(x.author||"")+" "+String(x.id||"")+" "+String(x.description||"");
+        return (!q||text.toLowerCase().indexOf(q)>=0)&&(!type||x.type===type)&&(!status||String(x.visibility||"public")===status);
+      });
+      filtered.sort(function(a,b){
+        if(sort==="views")return Number(b.viewsCount||0)-Number(a.viewsCount||0);
+        if(sort==="title")return String(a.title||"").localeCompare(String(b.title||""),"ja");
+        if(sort==="old")return String(a.createdAt||"").localeCompare(String(b.createdAt||""));
+        return String(b.createdAt||"").localeCompare(String(a.createdAt||""));
+      });
+      $("adminPostCount").textContent=(q||type||status?filtered.length+"件 / ":"")+allAdminPosts.length+"件";
+      var visibleIds=filtered.map(function(x){return String(x.id);});
+      var selectedVisible=visibleIds.filter(function(id){return adminPostSelected.has(id);});
+      $("adminPostSelectedCount").textContent=selectedVisible.length+"件選択";
+      if(adminPostSelectAll){adminPostSelectAll.checked=visibleIds.length>0&&selectedVisible.length===visibleIds.length;adminPostSelectAll.indeterminate=selectedVisible.length>0&&selectedVisible.length<visibleIds.length;}
+      $("adminPosts").innerHTML=filtered.map(function(x){
+        var id=String(x.id),checked=adminPostSelected.has(id);
+        var thumb=x.thumbnailUrl?"/api/posts/"+encodeURIComponent(id)+"/thumbnail":(x.type==="image"?"/api/posts/"+encodeURIComponent(id)+"/file":"");
+        var preview=thumb?'<img class="adminPostThumb" src="'+esc(thumb)+'" alt="">':'<div class="adminPostThumb adminPostThumbFallback">'+({video:"🎬",game:"🎮",manga:"📖",image:"🖼️"}[x.type]||"📁")+"</div>";
+        var date=x.createdAt?new Date(x.createdAt).toLocaleString("ja-JP",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"日時不明";
+        return '<article class="adminPostRow"><div class="adminPostCheck"><input type="checkbox" data-admin-post-check="'+esc(id)+'" '+(checked?"checked":"")+'></div>'+preview+'<div class="adminPostMain"><div class="adminPostTitle">'+esc(x.title||"無題")+'</div><div class="adminPostMeta">投稿者：'+esc(x.author||"不明")+'　・　'+esc(adminPostLabelType(x.type))+'　・　'+esc(adminPostLabelStatus(x.visibility))+'　・　👁 '+Number(x.viewsCount||0).toLocaleString()+'　・　'+esc(date)+'</div></div><div class="adminPostActions"><button type="button" class="adminAction" data-admin-open="'+esc(id)+'">開く</button><button type="button" class="adminAction" data-admin-edit="'+esc(id)+'">編集</button><button type="button" class="adminAction danger" data-delete="'+esc(id)+'">削除</button></div></article>';
+      }).join("")||'<div class="adminEmpty">条件に一致する作品がありません。</div>';
+      document.querySelectorAll("[data-admin-post-check]").forEach(function(cb){cb.onchange=function(){var id=String(cb.getAttribute("data-admin-post-check"));if(cb.checked)adminPostSelected.add(id);else adminPostSelected.delete(id);renderAdminPosts();};});
+      document.querySelectorAll("[data-admin-open]").forEach(function(btn){btn.onclick=function(){var id=btn.getAttribute("data-admin-open"),x=allAdminPosts.find(function(p){return String(p.id)===String(id);});if(x)openWork(x.id,x.type);};});
+      document.querySelectorAll("[data-admin-edit]").forEach(function(btn){btn.onclick=function(){adminEditing=true;openEditPost(btn.getAttribute("data-admin-edit"));};});
+      document.querySelectorAll("[data-delete]").forEach(function(btn){btn.addEventListener("click",function(){del(btn.getAttribute("data-delete"));});});
+    }
+    [adminPostSearch,adminPostType,adminPostStatus,adminPostSort].forEach(function(el){if(el)el.oninput=renderAdminPosts;});
+    if(adminPostSelectAll)adminPostSelectAll.onchange=function(){
+      var q=String(adminPostSearch?adminPostSearch.value:"").trim().toLowerCase(),type=String(adminPostType?adminPostType.value:""),status=String(adminPostStatus?adminPostStatus.value:"");
+      allAdminPosts.forEach(function(x){
+        var text=String(x.title||"")+" "+String(x.author||"")+" "+String(x.id||"")+" "+String(x.description||"");
+        var ok=(!q||text.toLowerCase().indexOf(q)>=0)&&(!type||x.type===type)&&(!status||String(x.visibility||"public")===status);
+        if(ok){if(adminPostSelectAll.checked)adminPostSelected.add(String(x.id));else adminPostSelected.delete(String(x.id));}
+      });
+      renderAdminPosts();
+    };
+    async function adminBulkSetVisibility(visibility){
+      var ids=Array.from(adminPostSelected);if(!ids.length){alert("作品を選択してください");return;}
+      if(!confirm(ids.length+"件を"+adminPostLabelStatus(visibility)+"にしますか？"))return;
+      try{for(var i=0;i<ids.length;i++)await api("/api/admin/posts/"+encodeURIComponent(ids[i]),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:(allAdminPosts.find(function(x){return String(x.id)===ids[i];})||{}).title||"無題",visibility:visibility,commentsEnabled:(allAdminPosts.find(function(x){return String(x.id)===ids[i];})||{}).commentsEnabled!==false,description:(allAdminPosts.find(function(x){return String(x.id)===ids[i];})||{}).description||""})});adminPostSelected.clear();await adminLoad();}catch(e){alert(e.message);}
+    }
+    async function adminBulkDelete(){
+      var ids=Array.from(adminPostSelected);if(!ids.length){alert("作品を選択してください");return;}
+      if(!confirm("選択した"+ids.length+"件の作品を削除しますか？\\nユーザーアカウントや他の作品は削除されません。"))return;
+      try{for(var i=0;i<ids.length;i++)await api("/api/admin/posts/"+encodeURIComponent(ids[i]),{method:"DELETE"});adminPostSelected.clear();await load();await adminLoad();}catch(e){alert(e.message);}
+    }
+    if($("adminBulkPublic"))$("adminBulkPublic").onclick=function(){adminBulkSetVisibility("public");};
+    if($("adminBulkPrivate"))$("adminBulkPrivate").onclick=function(){adminBulkSetVisibility("private");};
+    if($("adminBulkDelete"))$("adminBulkDelete").onclick=adminBulkDelete;
+    renderAdminPosts();
 
-    document.querySelectorAll("[data-delete]").forEach(function(btn){btn.addEventListener("click",function(){del(btn.getAttribute("data-delete"));});});
     document.querySelectorAll("[data-save-role]").forEach(function(btn){
       btn.addEventListener("click",async function(){
         var uid=btn.getAttribute("data-save-role");
