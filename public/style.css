@@ -946,3 +946,7 @@ body.liveStudioOpen{overflow:hidden}
   .profileIcon{width:46px!important;height:46px!important;min-width:46px!important;font-size:22px!important}
   .viewerAppIcon{width:42px!important;height:42px!important}
 }
+
+/* NOVA HUB logo: enlarge only the logo image so it fills its frame */
+.brandIcon{overflow:hidden!important}
+.brandIcon img{width:100%!important;height:100%!important;object-fit:cover!important;transform:scale(1.32)!important;transform-origin:center center!important}
