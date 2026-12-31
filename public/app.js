@@ -1,6 +1,7 @@
 let me=null,register=false,posts=[],feedSort="recommended",currentFilter="";
 let viewerPageIndex=0,viewerPageUrls=[],viewerPageType="",viewerPagePostId="";
 let viewCountTimer=null,viewCountDone=false;
+let banMonitorTimer=null,banScreenShown=false;
 
 function $(id){return document.getElementById(id);}
 function formatBytes(bytes){
@@ -16,6 +17,43 @@ async function api(url,options){
   const data=await response.json().catch(function(){return {};});
   if(!response.ok) throw new Error(data.error||"エラー");
   return data;
+}
+
+function showBanScreen(reason){
+  if(banScreenShown)return;
+  banScreenShown=true;
+  if(banMonitorTimer){clearInterval(banMonitorTimer);banMonitorTimer=null;}
+  try{document.body.classList.remove("viewerOpen","viewerZoomedOpen");}catch(e){}
+  document.querySelectorAll("body > *").forEach(function(el){
+    if(el.id!=="banScreen")el.classList.add("hidden");
+  });
+  var old=document.getElementById("banScreen");
+  if(old)old.remove();
+  var screen=document.createElement("div");
+  screen.id="banScreen";
+  screen.style.cssText="position:fixed;inset:0;z-index:2147483647;background:#070a12;color:#eef2ff;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;text-align:center;";
+  var panel=document.createElement("div");
+  panel.style.cssText="width:min(520px,100%);padding:40px 28px;border:1px solid #30394b;border-radius:18px;background:#111824;box-shadow:0 24px 80px rgba(0,0,0,.45);box-sizing:border-box;";
+  panel.innerHTML="<div style='font-size:48px;margin-bottom:14px'>🚫</div><h1 style='margin:0 0 12px;font-size:28px'>アカウントがBANされました</h1><p style='margin:0;color:#aeb9ca;line-height:1.7'>このアカウントは管理者によってBANされたため、NOVA HUBを利用できません。</p>"+(reason?"<div style='margin-top:20px;padding:12px 14px;border-radius:10px;background:#0b101b;color:#dce5f3;text-align:left'><b>理由</b><br>"+esc(reason)+"</div>":"")+"<p style='margin:22px 0 0;color:#7f8ba0;font-size:13px'>ログイン画面には戻れません。管理者に確認してください。</p>";
+  screen.appendChild(panel);
+  document.body.appendChild(screen);
+}
+
+function startBanMonitor(){
+  if(banMonitorTimer)clearInterval(banMonitorTimer);
+  banMonitorTimer=setInterval(async function(){
+    if(!me||banScreenShown)return;
+    try{
+      var response=await fetch("/api/me",{cache:"no-store"});
+      if(response.status===403){
+        var data=await response.json().catch(function(){return {};});
+        showBanScreen(data.banReason||"");
+      }else if(response.ok){
+        var data=await response.json().catch(function(){return {};});
+        if(data.user&&data.user.banned)showBanScreen(data.user.banReason||"");
+      }
+    }catch(e){}
+  },2000);
 }
 
 function show(id){
@@ -65,6 +103,7 @@ async function loadMe(){
     }
   }catch(e){me=null;}
   update();
+  if(me)startBanMonitor();
 }
 
 async function doAuth(){
@@ -74,7 +113,7 @@ async function doAuth(){
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({username:$("user").value,password:$("pass").value})
     });
-    me=d.user;update();show("home");
+    me=d.user;update();startBanMonitor();show("home");
   }catch(e){$("msg").textContent=e.message;}
 }
 
