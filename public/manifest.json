@@ -8,10 +8,10 @@
   "theme_color":"#0b0f18",
   "icons":[
     {
-      "src":"/icon.webp?v=20261231-mark-only",
+      "src":"/icon-mark.svg?v=20261231-mark-only-2",
       "sizes":"512x512",
-      "type":"image/webp",
-      "purpose":"any"
+      "type":"image/svg+xml",
+      "purpose":"any maskable"
     }
   ]
 }
