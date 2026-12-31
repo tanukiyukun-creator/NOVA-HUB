@@ -666,7 +666,7 @@ async function adminLoad(){
   try{
     var s=await api("/api/admin/stats");
     var u=await api("/api/admin/users");
-    var p=(await api("/api/posts")).posts||[];
+    var p=(await api("/api/admin/posts")).posts||[];
 
     var statLabels={users:"ユーザー",posts:"作品",comments:"コメント",views:"総再生数",subscriptions:"フォロー",reports:"通報"};
     $("stats").innerHTML=Object.keys(s).map(function(k){
