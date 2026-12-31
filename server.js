@@ -714,12 +714,12 @@ app.post("/api/live/end",login,async(req,res)=>{
   if(!useDB)return res.json({ok:true});
   await pool.query("UPDATE posts SET live_room=NULL,description=description||'\n\n【配信終了】' WHERE live_room=$1 AND author_id=$2",[req.body.room,req.session.uid]);res.json({ok:true});
 });
-app.get("/api/live",login,async(req,res)=>{if(!useDB)return res.json({lives:[]});const active=[];for(const [room,peers] of liveRooms.entries()){let host=false;for(const ws of peers){if(ws.role==="host"&&ws.readyState===WebSocket.OPEN){host=true;break;}}if(!host)continue;const r=await pool.query("SELECT p.id,p.title,p.author,p.live_room AS \"room\",p.description,p.thumbnail_url AS \"thumbnailUrl\",p.views_count AS \"viewsCount\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id WHERE p.live_room=$1 LIMIT 1",[room]);if(r.rowCount){const x=r.rows[0];x.avatarUrl=x.avatarUrl?"/api/profile/"+encodeURIComponent(x.author)+"/avatar":null;active.push({...x,viewers:Math.max(0,peers.size-1)});}}res.json({lives:active});});
+app.get("/api/live",login,async(req,res)=>{if(!useDB)return res.json({lives:[]});const active=[];for(const [room,peers] of liveRooms.entries()){let host=false;for(const ws of peers){if(ws.role==="host"&&ws.readyState===WebSocket.OPEN){host=true;break;}}if(!host)continue;const r=await pool.query("SELECT p.id,p.title,p.author,p.live_room AS \"room\",p.description,p.thumbnail_url AS \"thumbnailUrl\",p.views_count AS \"viewsCount\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id WHERE p.live_room=$1 LIMIT 1",[room]);if(r.rowCount){const x=r.rows[0];x.avatarUrl=x.avatarUrl?"/api/profile/"+encodeURIComponent(x.author)+"/avatar":null;x.thumbnailUrl=x.thumbnailUrl?"/api/posts/"+encodeURIComponent(x.id)+"/thumbnail":null;active.push({...x,viewers:Math.max(0,peers.size-1)});}}res.json({lives:active});});
 app.get("/api/live/:room",login,async(req,res)=>{
   if(!useDB)return res.status(404).json({error:"ライブがありません"});
   const r=await pool.query("SELECT p.id,p.title,p.author,p.live_room AS \"room\",p.description,p.thumbnail_url AS \"thumbnailUrl\",p.views_count AS \"viewsCount\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id WHERE p.live_room=$1",[req.params.room]);
   if(!r.rowCount)return res.status(404).json({error:"ライブは終了しています"});
-  const x=r.rows[0];x.avatarUrl=x.avatarUrl?"/api/profile/"+encodeURIComponent(x.author)+"/avatar":null;
+  const x=r.rows[0];x.avatarUrl=x.avatarUrl?"/api/profile/"+encodeURIComponent(x.author)+"/avatar":null;x.thumbnailUrl=x.thumbnailUrl?"/api/posts/"+encodeURIComponent(x.id)+"/thumbnail":null;
   res.json({live:x});
 });
 
