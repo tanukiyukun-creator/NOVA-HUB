@@ -125,25 +125,129 @@ function toggleAuth(){
   $("msg").textContent="";
 }
 
+var managePosts=[],manageSelected=new Set(),manageInitialized=false;
+
+function manageTypeLabel(type){
+  return ({video:"動画",game:"ゲーム",manga:"漫画",image:"画像"}[type]||type||"作品");
+}
+function manageVisibilityLabel(v){
+  return ({public:"公開",unlisted:"限定公開",private:"非公開"}[v]||"公開");
+}
+function manageRender(){
+  var box=$("myPosts");
+  if(!box)return;
+  var q=String($("manageSearch")?$("manageSearch").value:"").trim().toLowerCase();
+  var type=$("manageTypeFilter")?$("manageTypeFilter").value:"";
+  var status=$("manageStatusFilter")?$("manageStatusFilter").value:"";
+  var sort=$("manageSort")?$("manageSort").value:"new";
+  var filtered=managePosts.filter(function(p){
+    var hay=(String(p.title||"")+" "+String(p.description||"")+" "+String(p.type||"")+" "+String(p.author||"")).toLowerCase();
+    return (!q||hay.indexOf(q)>=0)&&(!type||p.type===type)&&(!status||(p.visibility||"public")===status);
+  });
+  filtered.sort(function(a,b){
+    if(sort==="old")return String(a.createdAt||"").localeCompare(String(b.createdAt||""));
+    if(sort==="views")return Number(b.viewsCount||0)-Number(a.viewsCount||0);
+    if(sort==="title")return String(a.title||"").localeCompare(String(b.title||""),"ja");
+    return String(b.createdAt||"").localeCompare(String(a.createdAt||""));
+  });
+  var visibleIds=new Set(filtered.map(function(p){return String(p.id);}));
+  manageSelected.forEach(function(id){if(!visibleIds.has(String(id)))manageSelected.delete(id);});
+  var selectedCount=manageSelected.size;
+  $("manageCount").textContent=filtered.length+"件 / 全"+managePosts.length+"件";
+  $("manageSelectedCount").textContent=selectedCount+"件選択";
+  var allVisibleSelected=filtered.length>0&&filtered.every(function(p){return manageSelected.has(String(p.id));});
+  $("manageSelectAll").checked=allVisibleSelected;
+  var actionDisabled=selectedCount===0;
+  ["manageBulkPublic","manageBulkPrivate","manageBulkComments","manageBulkDelete"].forEach(function(id){if($(id))$(id).disabled=actionDisabled;});
+  box.innerHTML=filtered.length?filtered.map(function(p){
+    var id=String(p.id),selected=manageSelected.has(id),visibility=p.visibility||"public";
+    var thumb=thumbnailUrl(p);
+    var image=thumb?'<img class="myPostThumb" src="'+esc(thumb)+'" alt="">':'<div class="myPostThumb myPostThumbPlaceholder">'+({video:"🎬",game:"🎮",manga:"📖",image:"🖼️"}[p.type]||"📁")+'</div>';
+    var scheduled=p.scheduledAt?'<span class="manageScheduled">予約 '+esc(new Date(p.scheduledAt).toLocaleString("ja-JP"))+'</span>':"";
+    return '<article class="myPostItem '+(selected?"selected":"")+'">'+
+      '<label class="manageCheck"><input type="checkbox" data-manage-select="'+esc(id)+'" '+(selected?"checked":"")+' aria-label="'+esc(p.title)+'を選択"></label>'+
+      image+
+      '<div class="myPostInfo"><div class="manageTitleRow"><b>'+esc(p.title)+'</b><span class="manageStatus status-'+esc(visibility)+'">'+esc(manageVisibilityLabel(visibility))+'</span></div>'+
+      '<small>'+esc(manageTypeLabel(p.type))+'　👁 '+Number(p.viewsCount||0).toLocaleString()+' 回　💬 '+(p.commentsEnabled!==false?"ON":"OFF")+scheduled+'</small>'+
+      '<div class="myPostActions"><button type="button" data-manage-open="'+esc(id)+'" data-manage-type="'+esc(p.type)+'">開く</button><button type="button" data-manage-edit="'+esc(id)+'">編集</button><button type="button" class="danger" data-manage-delete="'+esc(id)+'">削除</button></div></div>'+
+    '</article>';
+  }).join(""):"<div class='manageEmpty'>"+(q||type||status?"条件に一致する作品がありません。":"まだ作品を投稿していません。")+"</div>";
+
+  box.querySelectorAll("[data-manage-select]").forEach(function(b){b.addEventListener("change",function(){
+    var id=String(b.dataset.manageSelect);if(b.checked)manageSelected.add(id);else manageSelected.delete(id);manageRender();
+  });});
+  box.querySelectorAll("[data-manage-open]").forEach(function(b){b.addEventListener("click",function(){openWork(b.dataset.manageOpen,b.dataset.manageType);});});
+  box.querySelectorAll("[data-manage-edit]").forEach(function(b){b.addEventListener("click",function(){openEditPost(b.dataset.manageEdit);});});
+  box.querySelectorAll("[data-manage-delete]").forEach(function(b){b.addEventListener("click",async function(){
+    if(!confirm("この作品を削除しますか？\n削除した作品は元に戻せません。"))return;
+    try{await api("/api/posts/"+encodeURIComponent(b.dataset.manageDelete),{method:"DELETE"});manageSelected.delete(String(b.dataset.manageDelete));await load();await manageLoad();}catch(e){alert(e.message);}
+  });});
+}
+
 async function manageLoad(){
   var box=$("myPosts");
   if(!box||!me)return;
   box.innerHTML="<p class='muted'>読み込み中…</p>";
   try{
     var d=await api("/api/posts");
-    var mine=(d.posts||[]).filter(function(p){return String(p.authorId)===String(me.id)||String(p.author).toLowerCase()===String(me.username).toLowerCase();});
-    box.innerHTML=mine.length?mine.map(function(p){
-      var thumb=thumbnailUrl(p);
-      var image=thumb?'<img class="myPostThumb" src="'+esc(thumb)+'" alt="">':'<div class="myPostThumb"></div>';
-      return '<div class="myPostItem">'+image+'<div class="myPostInfo"><b>'+esc(p.title)+'</b><small>'+esc(p.type)+'　👁 '+Number(p.viewsCount||0)+' 回視聴</small><div class="myPostActions"><button type="button" data-manage-open="'+esc(p.id)+'" data-manage-type="'+esc(p.type)+'">開く</button><button type="button" data-manage-edit="'+esc(p.id)+'">編集</button><button type="button" class="danger" data-manage-delete="'+esc(p.id)+'">削除</button></div></div></div>';
-    }).join(""):"<p class='muted'>まだ作品を投稿していません。</p>";
-    box.querySelectorAll("[data-manage-open]").forEach(function(b){b.addEventListener("click",function(){openWork(b.dataset.manageOpen,b.dataset.manageType);});});
-    box.querySelectorAll("[data-manage-edit]").forEach(function(b){b.addEventListener("click",function(){openEditPost(b.dataset.manageEdit);});});
-    box.querySelectorAll("[data-manage-delete]").forEach(function(b){b.addEventListener("click",async function(){
-      if(!confirm("この作品を削除しますか？"))return;
-      try{await api("/api/posts/"+encodeURIComponent(b.dataset.manageDelete),{method:"DELETE"});await load();manageLoad();}catch(e){alert(e.message);}
-    });});
+    managePosts=(d.posts||[]).filter(function(p){return String(p.authorId)===String(me.id)||String(p.author).toLowerCase()===String(me.username).toLowerCase();});
+    manageSelected.clear();
+    manageRender();
+    if(!manageInitialized){
+      manageInitialized=true;
+      $("manageSearch").addEventListener("input",manageRender);
+      $("manageTypeFilter").addEventListener("change",manageRender);
+      $("manageStatusFilter").addEventListener("change",manageRender);
+      $("manageSort").addEventListener("change",manageRender);
+      $("manageSelectAll").addEventListener("change",function(){
+        var q=String($("manageSearch").value||"").trim().toLowerCase(),type=$("manageTypeFilter").value,status=$("manageStatusFilter").value;
+        var visible=managePosts.filter(function(p){
+          var hay=(String(p.title||"")+" "+String(p.description||"")+" "+String(p.type||"")+" "+String(p.author||"")).toLowerCase();
+          return (!q||hay.indexOf(q)>=0)&&(!type||p.type===type)&&(!status||(p.visibility||"public")===status);
+        });
+        visible.forEach(function(p){if($("manageSelectAll").checked)manageSelected.add(String(p.id));else manageSelected.delete(String(p.id));});
+        manageRender();
+      });
+      $("manageBulkDelete").addEventListener("click",manageBulkDelete);
+      $("manageBulkPublic").addEventListener("click",function(){manageBulkVisibility("public");});
+      $("manageBulkPrivate").addEventListener("click",function(){manageBulkVisibility("private");});
+      $("manageBulkComments").addEventListener("click",manageBulkComments);
+    }
   }catch(e){box.innerHTML="<p>読み込みに失敗しました: "+esc(e.message)+"</p>";}
+}
+
+async function manageBulkDelete(){
+  var ids=Array.from(manageSelected);
+  if(!ids.length)return;
+  if(!confirm(ids.length+"件の作品を削除しますか？\n削除した作品は元に戻せません。"))return;
+  try{
+    for(var i=0;i<ids.length;i++)await api("/api/posts/"+encodeURIComponent(ids[i]),{method:"DELETE"});
+    manageSelected.clear();await load();await manageLoad();
+  }catch(e){alert("一括削除中にエラーが発生しました: "+e.message);await manageLoad();}
+}
+
+async function manageBulkVisibility(visibility){
+  var ids=Array.from(manageSelected);if(!ids.length)return;
+  if(!confirm(ids.length+"件を「"+manageVisibilityLabel(visibility)+"」にしますか？"))return;
+  try{
+    for(var i=0;i<ids.length;i++)await api("/api/posts/"+encodeURIComponent(ids[i])+"/publish-settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visibility:visibility,scheduledAt:null})});
+    manageSelected.clear();await load();await manageLoad();
+  }catch(e){alert("公開設定の変更に失敗しました: "+e.message);await manageLoad();}
+}
+
+async function manageBulkComments(){
+  var ids=Array.from(manageSelected);if(!ids.length)return;
+  var selected=managePosts.filter(function(p){return manageSelected.has(String(p.id));});
+  var turnOn=selected.some(function(p){return p.commentsEnabled===false;});
+  var label=turnOn?"ON":"OFF";
+  if(!confirm(ids.length+"件のコメントを"+label+"にしますか？"))return;
+  try{
+    for(var i=0;i<selected.length;i++){
+      var fd=new FormData();fd.append("title",selected[i].title||"");fd.append("description",selected[i].description||"");fd.append("commentsEnabled",turnOn?"true":"false");
+      await api("/api/posts/"+encodeURIComponent(selected[i].id),{method:"PUT",body:fd});
+    }
+    manageSelected.clear();await load();await manageLoad();
+  }catch(e){alert("コメント設定の変更に失敗しました: "+e.message);await manageLoad();}
 }
 
 async function openEditPost(id){
