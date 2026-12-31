@@ -950,3 +950,8 @@ body.liveStudioOpen{overflow:hidden}
 /* NOVA HUB logo: enlarge only the logo image so it fills its frame */
 .brandIcon{overflow:hidden!important}
 .brandIcon img{width:100%!important;height:100%!important;object-fit:cover!important;transform:scale(1.32)!important;transform-origin:center center!important}
+
+/* Final header icon: moderate size, mark only */
+.brandIcon{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;padding:0!important;border-radius:9px!important;overflow:hidden!important;background:transparent!important;}
+.brandIcon img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;display:block!important;transform:none!important;}
+@media(max-width:750px){.brandIcon{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;border-radius:8px!important;}}
