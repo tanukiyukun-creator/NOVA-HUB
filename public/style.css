@@ -834,3 +834,32 @@ body.viewerZoomedOpen{overflow:hidden}
 
 /* Admin work management */
 .adminPostTools{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(140px,1fr));gap:10px;margin:14px 0}.adminPostTools input,.adminPostTools select{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #2b3448;border-radius:10px;background:#0d1320;color:inherit}.adminPostManageRow{display:grid!important;grid-template-columns:92px 1fr auto;gap:14px;align-items:center}.adminPostThumb{width:92px;height:58px;object-fit:cover;border-radius:8px;background:#111827;display:flex;align-items:center;justify-content:center}.adminPostThumbEmpty{font-size:22px}.adminPostId{font-size:11px;opacity:.55;margin-top:5px;word-break:break-all}.adminPostManageActions{display:flex;gap:8px;align-items:center}@media(max-width:700px){.adminPostTools{grid-template-columns:1fr 1fr}.adminPostTools input{grid-column:1/-1}.adminPostManageRow{grid-template-columns:72px 1fr!important}.adminPostThumb{width:72px;height:48px}.adminPostManageActions{grid-column:1/-1;justify-content:flex-end}}
+
+
+/* Bug report */
+.bugReportCard{width:min(760px,100%);margin:28px auto;padding:24px}
+.bugReportCard h2{margin:6px 0 8px}
+.bugReportCard label{display:block;margin-top:16px;color:#dfe6f2;font-weight:600}
+.bugReportCard input,.bugReportCard textarea{display:block;width:100%;box-sizing:border-box;margin-top:7px;padding:11px 12px;border:1px solid #354158;border-radius:10px;background:#111824;color:#e7edf8;font:inherit}
+.bugReportCard textarea{min-height:170px;resize:vertical}
+.bugReportCard small{display:block;margin-top:7px;color:#7f8ba0;font-weight:400}
+.bugReportInfo{display:flex;justify-content:space-between;gap:12px;margin:16px 0;padding:11px 13px;border:1px solid #283347;border-radius:10px;background:#0d141e;color:#8f9bb0}
+.bugReportInfo strong{color:#dfe6f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bugReportMsg{min-height:22px;color:#9fb4d8}
+.adminReportList{display:grid;gap:12px}
+.adminReportCard{padding:16px;border:1px solid #283347;border-radius:13px;background:#111925}
+.adminReportTop{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.adminReportTitle{font-size:16px;font-weight:700;color:#fff}
+.adminReportMeta{margin-top:6px;color:#7f8ba0;font-size:12px;overflow-wrap:anywhere}
+.adminReportStatus{flex:none;padding:5px 9px;border-radius:999px;background:#182233;color:#b8c6dc;font-size:11px}
+.adminReportBody{margin:14px 0 10px;color:#d6deeb;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.adminReportImageLink{display:inline-block;margin-top:10px;color:#9eb8ff}
+.adminReportActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid #202a39}
+.adminReportActions select{padding:8px 10px;border:1px solid #354158;border-radius:9px;background:#111824;color:#e7edf8}
+@media(max-width:600px){
+  .bugReportCard{padding:18px 14px;margin:14px auto}
+  .adminReportTop{display:block}
+  .adminReportStatus{display:inline-block;margin-top:9px}
+  .bugReportInfo{display:block}
+  .bugReportInfo strong{display:block;margin-top:5px}
+}
