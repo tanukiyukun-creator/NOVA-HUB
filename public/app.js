@@ -1113,78 +1113,114 @@ async function featureOpen(kind){
     try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
     $("communitySend").onclick=async function(){var opts=[$("poll1").value,$("poll2").value].filter(Boolean);await api("/api/community",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("communityBody").value,options:opts})});featureOpen("community")}
   }else if(kind==="live"){
-    feature(me&&["superadmin","creator"].includes(me.role)?"ライブ配信":"配信中のライブ",'<div class="liveStudio"><h3>🔴 配信中のライブ</h3><div id="activeLives">読み込み中…</div>'+(me&&["superadmin","creator"].includes(me.role)?'<hr><p class="muted">カメラ配信または端末画面の共有でライブ配信できます。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><label class="liveThumbPicker"><span>🖼️ 配信サムネイル（任意）</span><input id="liveThumbnail" type="file" accept="image/*"><small>設定しない場合はプレイヤーのアイコンがサムネイルになります。</small></label><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video>':'<p class="muted">現在配信中のライブを選択すると視聴できます。</p>')+'</div>');
+    feature(me&&["superadmin","creator"].includes(me.role)?"ライブ配信":"配信中のライブ",'<div class="liveStudio"><h3>🔴 配信中のライブ</h3><div id="activeLives">読み込み中…</div>'+(me&&["superadmin","creator"].includes(me.role)?'<hr><p class="muted">配信中でも「カメラ ↔ 画面共有」を切り替えられます。カメラは内蔵・外付けから選択できます。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><label class="liveThumbPicker"><span>🖼️ 配信サムネイル（任意）</span><input id="liveThumbnail" type="file" accept="image/*"><small>設定しない場合はプレイヤーのアイコンがサムネイルになります。</small></label><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><div id="liveDeviceRow" class="liveDeviceRow"><label>カメラ<select id="liveCameraDevice"><option value="">自動選択</option></select></label><button id="liveRefreshDevices" type="button" class="ghost">🔄 カメラ更新</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video><div id="liveHostChat" class="liveChat liveHostChat"><h3>ライブコメント</h3><div id="liveHostChatList"></div><div class="liveChatForm"><input id="liveHostChatInput" maxlength="200" placeholder="コメントを入力"><button id="liveHostChatSend" type="button">送信</button></div></div><div id="liveEndedState" class="liveEndedState hidden"></div>':'<p class="muted">現在配信中のライブを選択すると視聴できます。</p>')+'</div>');
     $("liveStart").onclick=startLive;
-    $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");};
-    $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");};
+    $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");if(window.__novaLive)switchLiveSource("camera");};
+    $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveDeviceRow").classList.add("hidden");if(window.__novaLive)switchLiveSource("screen");};
+    $("liveRefreshDevices").onclick=loadLiveCameraDevices;
+    $("liveCameraDevice").onchange=function(){if(window.__novaLive&&liveCaptureMode==="camera")switchLiveSource("camera");};
+    $("liveHostChatSend").onclick=function(){sendLiveHostChat();};
+    $("liveHostChatInput").onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendLiveHostChat();}};
+    loadLiveCameraDevices();
     try{
       var ld=await api("/api/live");
       $("activeLives").innerHTML=ld.lives.length?ld.lives.map(function(x){var thumb=x.thumbnailUrl||x.avatarUrl||"";var media=thumb?'<img class="liveCardThumb" src="'+esc(thumb)+'" alt="">':'<div class="liveCardThumb liveCardThumbFallback">👤</div>';return '<button type="button" class="featurePost liveFeaturePost" data-live-room="'+esc(x.room)+'">'+media+'<span class="liveCardInfo"><b>🔴 '+esc(x.title)+'</b><small>@'+esc(x.author)+'　👥 '+Number(x.viewers||0)+'　👁 '+Number(x.viewsCount||0)+'</small></span></button>';}).join(""):"<p class='muted'>現在配信中のライブはありません。</p>";
-      $("activeLives").querySelectorAll("[data-live-room]").forEach(function(b){b.onclick=function(){var live=ld.lives.find(function(x){return String(x.room)===String(b.dataset.liveRoom)});if(live)openLiveViewer({id:live.id,title:live.title,author:live.author,liveRoom:live.room,description:live.description,viewsCount:live.viewsCount});};});
+      $("activeLives").querySelectorAll("[data-live-room]").forEach(function(b){b.onclick=function(){var live=ld.lives.find(function(x){return String(x.room)===String(b.dataset.liveRoom)});if(live)openLiveViewer({id:live.id,title:live.title,author:live.author,liveRoom:live.room,description:live.description,viewsCount:live.viewsCount,thumbnailUrl:live.thumbnailUrl,avatarUrl:live.avatarUrl});};});
     }catch(e){$("activeLives").textContent="ライブ一覧を取得できませんでした: "+e.message;}
   }
 }
 let liveCaptureMode="camera";
+let liveCameraDeviceId="";
+let liveSwitching=false;
+
+async function loadLiveCameraDevices(){
+  var select=$("liveCameraDevice");
+  if(!select||!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+  try{
+    var devices=await navigator.mediaDevices.enumerateDevices();
+    var cameras=devices.filter(function(d){return d.kind==="videoinput";});
+    var current=liveCameraDeviceId||select.value||"";
+    select.innerHTML='<option value="">自動選択</option>'+cameras.map(function(d,i){var label=d.label||("カメラ "+(i+1));return '<option value="'+esc(d.deviceId)+'">'+esc(label)+'</option>';}).join("");
+    if(current&&cameras.some(function(d){return d.deviceId===current;}))select.value=current;
+  }catch(e){}
+}
+function appendLiveHostChat(user,text){
+  var list=$("liveHostChatList");if(!list)return;
+  list.insertAdjacentHTML("beforeend","<div><b>@"+esc(user||"user")+"</b> "+esc(text||"")+"</div>");
+  list.scrollTop=list.scrollHeight;
+}
+function sendLiveHostChat(){
+  var live=window.__novaLive,i=$("liveHostChatInput");
+  if(!live||!live.ws||live.ws.readyState!==WebSocket.OPEN||!i||!i.value.trim())return;
+  var t=i.value.trim().slice(0,200),u=me&&me.username?me.username:"user";
+  live.ws.send(JSON.stringify({type:"chat",user:u,text:t}));appendLiveHostChat(u,t);i.value="";
+}
+async function getLiveStream(mode,deviceId){
+  if(mode==="screen"){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)throw new Error("このブラウザでは画面共有に対応していません");
+    return navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+  }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("このブラウザではカメラに対応していません");
+  return navigator.mediaDevices.getUserMedia({video:deviceId?{deviceId:{exact:deviceId}}:true,audio:true});
+}
+async function replaceLiveStream(stream,mode){
+  var live=window.__novaLive;if(!live||live.switching)return;
+  live.switching=true;
+  try{
+    var oldStream=live.stream,newVideo=stream.getVideoTracks()[0];
+    if(!newVideo)throw new Error("映像を取得できませんでした");
+    for(var pid in live.peers){var pc=live.peers[pid];if(!pc)continue;var sender=pc.getSenders().find(function(x){return x.track&&x.track.kind==="video";});if(sender)await sender.replaceTrack(newVideo);}
+    if(oldStream)oldStream.getVideoTracks().forEach(function(t){try{t.stop()}catch(e){}});
+    live.stream=stream;
+    var preview=$("livePreview");if(preview)preview.srcObject=stream;
+    var msg=$("liveMsg");if(msg)msg.textContent=mode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
+    if(mode==="screen")newVideo.onended=function(){if(window.__novaLive)switchLiveSource("camera");};
+  }finally{live.switching=false;}
+}
+async function switchLiveSource(mode){
+  var live=window.__novaLive;if(!live||live.switching)return;
+  try{
+    var select=$("liveCameraDevice"),deviceId=mode==="camera"?String(select&&select.value||""):"";
+    var stream=await getLiveStream(mode,deviceId);
+    if(mode==="camera"){var vt=stream.getVideoTracks()[0],settings=vt&&vt.getSettings?vt.getSettings():{};liveCameraDeviceId=settings.deviceId||deviceId||"";if(select&&liveCameraDeviceId)select.value=liveCameraDeviceId;}
+    await replaceLiveStream(stream,mode);
+  }catch(e){var msg=$("liveMsg");if(msg)msg.textContent="切り替えられませんでした: "+e.message;}
+}
 async function startLive(){
   var msg=$("liveMsg"),title=$("liveTitle").value.trim()||"NOVA HUB ライブ";
   var thumbnailInput=$("liveThumbnail"),thumbnailFile=thumbnailInput&&thumbnailInput.files&&thumbnailInput.files[0]?thumbnailInput.files[0]:null;
   try{
-    var stream;
-    if(liveCaptureMode==="screen"){
-      if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia) throw new Error("このブラウザでは画面共有に対応していません");
-      stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
-    }else{
-      stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
-    }
-    var form=new FormData();form.append("title",title);form.append("description",$("liveDesc").value);if(thumbnailFile)form.append("thumbnail",thumbnailFile);var d=await api("/api/live/start",{method:"POST",body:form});
-    $("livePreview").srcObject=stream;
-    msg.textContent="配信中…";
-    var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room));
-    var peers={};
-    var iceConfig=await api("/api/live/config");
-    var iceServers=Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length?iceConfig.iceServers:[
-      {urls:"stun:stun.l.google.com:19302"},
-      {urls:"stun:stun1.l.google.com:19302"},
-      {urls:"stun.cloudflare.com:3478"}
-    ];
+    var stream=await getLiveStream(liveCaptureMode,liveCameraDeviceId);
+    await loadLiveCameraDevices();
+    var initialVideo=stream.getVideoTracks()[0],settings=initialVideo&&initialVideo.getSettings?initialVideo.getSettings():{};
+    if(liveCaptureMode==="camera"&&settings.deviceId){liveCameraDeviceId=settings.deviceId;var select=$("liveCameraDevice");if(select)select.value=liveCameraDeviceId;}
+    var form=new FormData();form.append("title",title);form.append("description",$("liveDesc").value);if(thumbnailFile)form.append("thumbnail",thumbnailFile);
+    var d=await api("/api/live/start",{method:"POST",body:form});
+    $("livePreview").srcObject=stream;msg.textContent=liveCaptureMode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
+    var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room)),peers={};
+    var iceConfig=await api("/api/live/config"),iceServers=Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length?iceConfig.iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun.cloudflare.com:3478"}];
     ws.onopen=function(){ws.send(JSON.stringify({type:"host"}));};
-    ws.onmessage=function(ev){
-      var m;try{m=JSON.parse(ev.data)}catch{return};
-      if(m.type==="join")makeHostPeer(m.from);
-      else if(m.type==="answer"&&peers[m.from]){
-        peers[m.from].setRemoteDescription(m.sdp).catch(function(e){console.error("answer",e);});
-      }else if(m.type==="ice"&&peers[m.from]){
-        var pc=peers[m.from];
-        if(pc.remoteDescription)pc.addIceCandidate(m.candidate).catch(function(){});
-        else (pc._pendingIce||(pc._pendingIce=[])).push(m.candidate);
-      }
-    };
+    ws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch{return};if(m.type==="join")makeHostPeer(m.from);else if(m.type==="answer"&&peers[m.from])peers[m.from].setRemoteDescription(m.sdp).catch(function(e){console.error("answer",e);});else if(m.type==="ice"&&peers[m.from]){var pc=peers[m.from];if(pc.remoteDescription)pc.addIceCandidate(m.candidate).catch(function(){});else(pc._pendingIce||(pc._pendingIce=[])).push(m.candidate);}else if(m.type==="chat")appendLiveHostChat(m.user,m.text);};
     async function makeHostPeer(pid){
       if(peers[pid])try{peers[pid].close()}catch(e){}
-      var pc=new RTCPeerConnection({iceServers:iceServers});
-      peers[pid]=pc;
-      stream.getTracks().forEach(function(t){pc.addTrack(t,stream);});
+      var pc=new RTCPeerConnection({iceServers:iceServers});peers[pid]=pc;stream.getTracks().forEach(function(t){pc.addTrack(t,stream);});
       pc.onicecandidate=function(e){if(e.candidate&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"ice",candidate:e.candidate,to:pid}));};
-      pc.onconnectionstatechange=function(){
-        if(pc.connectionState==="connected")msg.textContent="🔴 配信中（視聴者と接続済み）";
-        if(pc.connectionState==="failed")msg.textContent="🔴 配信中（視聴者との接続に失敗しました）";
-      };
-      var offer=await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"offer",sdp:pc.localDescription,to:pid}));
+      pc.onconnectionstatechange=function(){if(pc.connectionState==="connected")msg.textContent="🔴 配信中（視聴者と接続済み）";if(pc.connectionState==="failed")msg.textContent="🔴 配信中（視聴者との接続に失敗しました）";};
+      var offer=await pc.createOffer();await pc.setLocalDescription(offer);if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"offer",sdp:pc.localDescription,to:pid}));
     }
-    window.__novaLive={room:d.room,ws:ws,stream:stream,peers:peers,postId:d.postId};
-    ws.onclose=function(){};
+    window.__novaLive={room:d.room,ws:ws,stream:stream,peers:peers,postId:d.postId,switching:false};
     $("liveStart").textContent="⏹ 配信を終了";
     $("liveStart").onclick=async function(){
-      for(var k in peers)try{peers[k].close()}catch(e){}
-      stream.getTracks().forEach(function(t){t.stop();});
-      try{ws.close()}catch(e){}
-      await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});
-      try{await api("/api/posts/"+encodeURIComponent(d.postId),{method:"DELETE"});}catch(e){console.error("live post cleanup error:",e);}
+      var live=window.__novaLive;if(!live)return;$("liveStart").disabled=true;
+      for(var k in peers)try{peers[k].close()}catch(e){} live.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});try{ws.close()}catch(e){}
+      try{await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});}catch(e){}
+      try{await api("/api/posts/"+encodeURIComponent(d.postId),{method:"DELETE"});}catch(e){}
       window.__novaLive=null;
-      await load();
-      featureOpen("live");
+      var preview=$("livePreview"),ended=$("liveEndedState");
+      if(preview){preview.pause();preview.srcObject=null;preview.classList.add("hidden");}
+      if(ended){var icon=me&&me.avatarUrl?'<img src="/api/profile/'+encodeURIComponent(me.username)+'/avatar" alt="プレイヤーアイコン">':'<div class="liveEndedIcon">👤</div>';ended.innerHTML=icon+"<b>配信を終了しました</b><small>配信者のアイコンを表示しています。</small>";ended.classList.remove("hidden");}
+      msg.textContent="配信は終了しました。";$("liveStart").textContent="🔴 配信を開始";$("liveStart").disabled=false;$("liveStart").onclick=startLive;
+      $("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");liveCaptureMode="camera";$("liveDeviceRow").classList.remove("hidden");
     };
   }catch(e){msg.textContent="ライブを開始できませんでした: "+e.message;}
 }
