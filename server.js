@@ -545,6 +545,30 @@ app.post("/api/users/:id/subscribe",login,async(req,res)=>{
   await pool.query("INSERT INTO notifications(id,user_id,kind,title,body) VALUES($1,$2,'subscription','新しいチャンネル登録','あなたのチャンネルが登録されました')",[id(),req.params.id]);
   res.json({subscribed:true});
 });
+app.post("/api/admin/notifications",admin,async(req,res)=>{
+  if(!useDB)return res.status(503).json({error:"データベースが必要です"});
+  const title=String(req.body?.title||"").trim().slice(0,120);
+  const body=String(req.body?.body||"").trim().slice(0,2000);
+  const target=String(req.body?.target||"all").trim();
+  const targetUser=String(req.body?.user||"").trim();
+  if(!title||!body)return res.status(400).json({error:"タイトルと本文を入力してください"});
+  let usersQuery;
+  if(target==="user"){
+    if(!targetUser)return res.status(400).json({error:"送信先のユーザー名またはIDを入力してください"});
+    usersQuery=await pool.query("SELECT id FROM users WHERE id=$1 OR username=$2 LIMIT 1",[targetUser,targetUser]);
+    if(!usersQuery.rowCount)return res.status(404).json({error:"送信先ユーザーが見つかりません"});
+  }else{
+    usersQuery=await pool.query("SELECT id FROM users WHERE banned=FALSE");
+  }
+  const values=usersQuery.rows.map(u=>[id(),u.id,"admin","管理者からのお知らせ",title+"\n"+body]);
+  if(values.length){
+    const placeholders=[]; const params=[];
+    values.forEach((v,idx)=>{const base=idx*5;placeholders.push("($"+(base+1)+",$"+(base+2)+",$"+(base+3)+",$"+(base+4)+",$"+(base+5)+")");params.push(...v);});
+    await pool.query("INSERT INTO notifications(id,user_id,kind,title,body) VALUES "+placeholders.join(","),params);
+  }
+  res.json({ok:true,count:values.length});
+});
+
 app.get("/api/notifications",login,async(req,res)=>{
   if(!useDB)return res.json({notifications:[]});
   const r=await pool.query("SELECT id,kind,title,body,post_id AS \"postId\",created_at AS \"createdAt\",read_at AS \"readAt\" FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.session.uid]);
@@ -1096,6 +1120,19 @@ app.get("/api/bug-reports",admin,async(req,res)=>{
   }
   const reports=read("bug_reports.json",[]);
   res.json({reports:[...reports].sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))});
+});
+
+app.delete("/api/bug-reports/:id",admin,async(req,res)=>{
+  if(useDB){
+    const r=await pool.query("DELETE FROM bug_reports WHERE id=$1 RETURNING id",[req.params.id]);
+    if(!r.rowCount)return res.status(404).json({error:"報告が見つかりません"});
+    return res.json({ok:true});
+  }
+  const reports=read("bug_reports.json",[]);
+  const next=reports.filter(x=>String(x.id)!==String(req.params.id));
+  if(next.length===reports.length)return res.status(404).json({error:"報告が見つかりません"});
+  save("bug_reports.json",next);
+  res.json({ok:true});
 });
 
 app.put("/api/bug-reports/:id",admin,async(req,res)=>{
