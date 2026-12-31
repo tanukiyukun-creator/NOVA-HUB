@@ -682,6 +682,19 @@ app.get("/api/community",login,async(req,res)=>{
   await pool.query("CREATE TABLE IF NOT EXISTS community_posts(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,body TEXT NOT NULL,options TEXT,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   const r=await pool.query("SELECT c.id,c.body,c.options,c.created_at AS \"createdAt\",u.username FROM community_posts c JOIN users u ON u.id=c.user_id ORDER BY c.created_at DESC LIMIT 100");res.json({posts:r.rows});
 });
+app.get("/api/live/config",login,async(req,res)=>{
+  const urls=String(process.env.LIVE_TURN_URL||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const username=String(process.env.LIVE_TURN_USERNAME||"").trim();
+  const credential=String(process.env.LIVE_TURN_CREDENTIAL||"").trim();
+  const servers=[
+    {urls:"stun:stun.l.google.com:19302"},
+    {urls:"stun:stun1.l.google.com:19302"},
+    {urls:"stun:stun.cloudflare.com:3478"}
+  ];
+  if(urls.length&&username&&credential)servers.push({urls,username,credential});
+  res.json({iceServers:servers,turnEnabled:urls.length>0&&!!username&&!!credential});
+});
+
 app.post("/api/live/start",login,async(req,res)=>{
   if(!useDB)return res.status(503).json({error:"ライブ配信にはデータベースが必要です"});
   const room=id();const title=String(req.body.title||"NOVA HUB ライブ").trim().slice(0,120);
@@ -1330,6 +1343,14 @@ liveWss.on("connection",(ws)=>{
   if(!liveRooms.has(room))liveRooms.set(room,new Set());
   const peers=liveRooms.get(room);peers.add(ws);
   ws.on("message",raw=>{let msg;try{msg=JSON.parse(raw.toString())}catch{return}if(msg.type==="host")ws.role="host";for(const peer of peers){if(peer===ws||peer.readyState!==WebSocket.OPEN)continue;if(msg.to&&msg.to!==peer.id)continue;peer.send(JSON.stringify({...msg,from:ws.id}));}});
-  ws.on("close",()=>{peers.delete(ws);if(!peers.size)liveRooms.delete(room);});
+  ws.on("close",async()=>{
+    peers.delete(ws);
+    if(ws.role==="host"){
+      try{
+        if(useDB)await pool.query("UPDATE posts SET live_room=NULL,description=description||'\\n\\n【配信切断】' WHERE live_room=$1 AND author_id=(SELECT author_id FROM posts WHERE live_room=$1 LIMIT 1)",[room]);
+      }catch(e){console.error("live host cleanup error:",e);}
+    }
+    if(!peers.size)liveRooms.delete(room);
+  });
 });
 initDB().then(()=>server.listen(PORT,()=>console.log("NOVA HUB listening on "+PORT))).catch(err=>{console.error(err);process.exit(1)});
