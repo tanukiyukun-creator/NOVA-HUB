@@ -955,3 +955,10 @@ body.liveStudioOpen{overflow:hidden}
 .brandIcon{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;padding:0!important;border-radius:9px!important;overflow:hidden!important;background:transparent!important;}
 .brandIcon img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;display:block!important;transform:none!important;}
 @media(max-width:750px){.brandIcon{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;border-radius:8px!important;}}
+
+/* NOVA HUB header mark: fill the icon frame, crop only the outer source margin */
+.brandIcon{width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;padding:0!important;border:0!important;border-radius:10px!important;overflow:hidden!important;background:#0b1220!important;display:flex!important;align-items:center!important;justify-content:center!important;}
+.brandIcon img{width:118%!important;height:118%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;object-position:center!important;display:block!important;border:0!important;border-radius:0!important;transform:none!important;}
+@media(max-width:750px){
+  .brandIcon{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;border-radius:9px!important;}
+}
