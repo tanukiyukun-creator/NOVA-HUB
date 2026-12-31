@@ -1153,6 +1153,25 @@ app.post("/api/admin/users/:id/unban",admin,async(req,res)=>{
   }
   res.json({ok:true});
 });
+app.put("/api/admin/posts/:id",admin,async(req,res)=>{
+  const postId=String(req.params.id);
+  const title=String(req.body.title||"").trim();
+  const description=String(req.body.description||"").slice(0,2000);
+  const visibility=["public","private","unlisted"].includes(String(req.body.visibility||"public"))?String(req.body.visibility):"public";
+  const commentsEnabled=String(req.body.commentsEnabled||"true")!=="false";
+  const scheduledAt=req.body.scheduledAt?new Date(req.body.scheduledAt):null;
+  if(!title||title.length>120)return res.status(400).json({error:"タイトルは1〜120文字で入力してください"});
+  if(useDB){
+    const r=await pool.query("UPDATE posts SET title=$1,description=$2,visibility=$3,comments_enabled=$4,scheduled_at=$5 WHERE id=$6 RETURNING id,title,description,type,author,author_id,file_url AS \"fileUrl\",file_urls AS \"fileUrls\",thumbnail_url AS \"thumbnailUrl\",comments_enabled AS \"commentsEnabled\",views_count AS \"viewsCount\",created_at AS \"createdAt\",visibility,scheduled_at AS \"scheduledAt\",chapters,subtitle_url AS \"subtitleUrl\",transcript,is_short AS \"isShort\"",[title,description,visibility,commentsEnabled,scheduledAt,postId]);
+    if(!r.rowCount)return res.status(404).json({error:"作品が見つかりません"});
+    return res.json({post:r.rows[0]});
+  }
+  const p=posts.find(x=>String(x.id)===postId);
+  if(!p)return res.status(404).json({error:"作品が見つかりません"});
+  p.title=title;p.description=description;p.visibility=visibility;p.commentsEnabled=commentsEnabled;p.scheduledAt=scheduledAt?scheduledAt.toISOString():null;save("posts.json",posts);
+  res.json({post:p});
+});
+
 app.delete("/api/admin/posts/:id",admin,async(req,res)=>{
   if(useDB){
     const r=await pool.query("DELETE FROM posts WHERE id=$1 RETURNING file_url",[req.params.id]);
