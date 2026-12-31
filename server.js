@@ -157,6 +157,26 @@ async function initDB(){
       avatar_url TEXT,
       bio TEXT NOT NULL DEFAULT ''
     );
+    CREATE TABLE IF NOT EXISTS bug_reports(
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      username TEXT NOT NULL DEFAULT 'ゲスト',
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      page_url TEXT NOT NULL DEFAULT '',
+      page_name TEXT NOT NULL DEFAULT '',
+      device TEXT NOT NULL DEFAULT '',
+      browser TEXT NOT NULL DEFAULT '',
+      screenshot_url TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE bug_reports ADD COLUMN IF NOT EXISTS page_url TEXT NOT NULL DEFAULT '';
+    ALTER TABLE bug_reports ADD COLUMN IF NOT EXISTS page_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE bug_reports ADD COLUMN IF NOT EXISTS device TEXT NOT NULL DEFAULT '';
+    ALTER TABLE bug_reports ADD COLUMN IF NOT EXISTS browser TEXT NOT NULL DEFAULT '';
+    ALTER TABLE bug_reports ADD COLUMN IF NOT EXISTS screenshot_url TEXT;
+    ALTER TABLE bug_reports ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'open';
   `);
   // 一度だけ完全初期化するための安全な起動スイッチ。
   // Renderで RESET_ALL_DATA=true を設定した起動時だけ、アプリの保存データを全消去する。
@@ -1035,10 +1055,66 @@ app.get("/api/admin/posts",admin,async(req,res)=>{
   }
   res.json({posts:[...posts].sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))});
 });
+app.post("/api/bug-reports",async(req,res)=>{
+  const title=String(req.body?.title||"").trim().slice(0,120);
+  const description=String(req.body?.description||"").trim().slice(0,5000);
+  const pageUrl=String(req.body?.pageUrl||"").slice(0,1000);
+  const pageName=String(req.body?.pageName||"").slice(0,200);
+  const device=String(req.body?.device||"").slice(0,300);
+  const browser=String(req.body?.browser||"").slice(0,500);
+  if(!title||!description)return res.status(400).json({error:"件名と不具合の内容を入力してください"});
+  const us=await getUsers();
+  const u=us.find(x=>x.id===req.session.uid);
+  const username=u?.username||"ゲスト";
+  const userId=u?.id||null;
+  const report={id:id(),userId,username,title,description,pageUrl,pageName,device,browser,screenshotUrl:null,status:"open",createdAt:new Date().toISOString()};
+  if(useDB){
+    await pool.query(
+      "INSERT INTO bug_reports(id,user_id,username,title,description,page_url,page_name,device,browser,screenshot_url,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+      [report.id,userId,username,title,description,pageUrl,pageName,device,browser,null,"open"]
+    );
+  }else{
+    const reports=read("bug_reports.json",[]);
+    reports.unshift(report);
+    save("bug_reports.json",reports);
+  }
+  res.json({ok:true,report:{id:report.id,status:report.status}});
+});
+
+app.get("/api/bug-reports",admin,async(req,res)=>{
+  if(useDB){
+    const r=await pool.query('SELECT id,user_id AS "userId",username,title,description,page_url AS "pageUrl",page_name AS "pageName",device,browser,screenshot_url AS "screenshotUrl",status,created_at AS "createdAt" FROM bug_reports ORDER BY created_at DESC');
+    return res.json({reports:r.rows.map(x=>({...x,createdAt:new Date(x.createdAt).toISOString()}))});
+  }
+  const reports=read("bug_reports.json",[]);
+  res.json({reports:[...reports].sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))});
+});
+
+app.put("/api/bug-reports/:id",admin,async(req,res)=>{
+  const status=["open","checking","resolved"].includes(String(req.body?.status||""))?String(req.body.status):"open";
+  if(useDB){
+    const r=await pool.query("UPDATE bug_reports SET status=$1 WHERE id=$2 RETURNING id,status",[status,req.params.id]);
+    if(!r.rowCount)return res.status(404).json({error:"報告が見つかりません"});
+    return res.json({ok:true,report:r.rows[0]});
+  }
+  const reports=read("bug_reports.json",[]);
+  const item=reports.find(x=>String(x.id)===String(req.params.id));
+  if(!item)return res.status(404).json({error:"報告が見つかりません"});
+  item.status=status;save("bug_reports.json",reports);
+  res.json({ok:true,report:{id:item.id,status:item.status}});
+});
+
 app.get("/api/admin/stats",admin,async(req,res)=>{
   const p=await getPosts();
   const u=await getUsers();
-  res.json({users:u.length,posts:p.length,manga:p.filter(x=>x.type==="manga").length,games:p.filter(x=>x.type==="game").length,videos:p.filter(x=>x.type==="video").length,images:p.filter(x=>x.type==="image").length});
+  let reports=0;
+  if(useDB){
+    const rr=await pool.query("SELECT COUNT(*)::int AS n FROM bug_reports");
+    reports=Number(rr.rows[0]?.n||0);
+  }else{
+    reports=read("bug_reports.json",[]).length;
+  }
+  res.json({users:u.length,posts:p.length,manga:p.filter(x=>x.type==="manga").length,games:p.filter(x=>x.type==="game").length,videos:p.filter(x=>x.type==="video").length,images:p.filter(x=>x.type==="image").length,reports});
 });
 app.get("/api/admin/users",admin,async(req,res)=>{
   const currentUsers=await getUsers();
