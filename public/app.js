@@ -1140,10 +1140,11 @@ async function startLive(){
     msg.textContent="配信中…";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room));
     var peers={};
-    var iceServers=[
+    var iceConfig=await api("/api/live/config");
+    var iceServers=Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length?iceConfig.iceServers:[
       {urls:"stun:stun.l.google.com:19302"},
       {urls:"stun:stun1.l.google.com:19302"},
-      {urls:"stun:stun.cloudflare.com:3478"}
+      {urls:"stun.cloudflare.com:3478"}
     ];
     ws.onopen=function(){ws.send(JSON.stringify({type:"host"}));};
     ws.onmessage=function(ev){
@@ -1197,8 +1198,12 @@ async function openLiveViewer(p){
   var iceServers=[
     {urls:"stun:stun.l.google.com:19302"},
     {urls:"stun:stun1.l.google.com:19302"},
-    {urls:"stun:stun.cloudflare.com:3478"}
+    {urls:"stun.cloudflare.com:3478"}
   ];
+  try{
+    var iceConfig=await api("/api/live/config");
+    if(Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length)iceServers=iceConfig.iceServers;
+  }catch(e){console.warn("live ICE config unavailable:",e.message||e);}
   function addPendingIce(){
     if(!pc||!remoteDescriptionSet)return;
     var list=pendingIce.splice(0);
