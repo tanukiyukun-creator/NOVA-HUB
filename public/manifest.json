@@ -7,7 +7,7 @@
   "background_color":"#0b0f18",
   "theme_color":"#0b0f18",
   "icons":[
-    {"src":"/icon-platform.svg?v=20261231-platform-6","sizes":"192x192","type":"image/svg+xml","purpose":"any maskable"},
-    {"src":"/icon-platform.svg?v=20261231-platform-6","sizes":"512x512","type":"image/svg+xml","purpose":"any maskable"}
+    {"src":"/icon-platform.svg?v=20261231-platform-8","sizes":"192x192","type":"image/svg+xml","purpose":"any maskable"},
+    {"src":"/icon-platform.svg?v=20261231-platform-8","sizes":"512x512","type":"image/svg+xml","purpose":"any maskable"}
   ]
 }
