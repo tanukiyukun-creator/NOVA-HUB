@@ -1169,7 +1169,7 @@ async function replaceLiveStream(stream,mode){
   try{
     var oldStream=live.stream,newVideo=stream.getVideoTracks()[0];
     if(!newVideo)throw new Error("映像を取得できませんでした");
-    for(var pid in live.peers){var pc=live.peers[pid];if(!pc)continue;var sender=pc.getSenders().find(function(x){return x.track&&x.track.kind==="video";});if(sender)await sender.replaceTrack(newVideo);}
+    for(var pid in live.peers){var pc=live.peers[pid];if(!pc)continue;var videoSender=pc.getSenders().find(function(x){return x.track&&x.track.kind==="video";});if(videoSender)await videoSender.replaceTrack(newVideo);var newAudio=stream.getAudioTracks()[0];var audioSender=pc.getSenders().find(function(x){return x.track&&x.track.kind==="audio";});if(audioSender&&newAudio)await audioSender.replaceTrack(newAudio);}
     if(oldStream)oldStream.getVideoTracks().forEach(function(t){try{t.stop()}catch(e){}});
     live.stream=stream;
     var preview=$("livePreview");if(preview)preview.srcObject=stream;
@@ -1203,7 +1203,7 @@ async function startLive(){
     ws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch{return};if(m.type==="join")makeHostPeer(m.from);else if(m.type==="answer"&&peers[m.from])peers[m.from].setRemoteDescription(m.sdp).catch(function(e){console.error("answer",e);});else if(m.type==="ice"&&peers[m.from]){var pc=peers[m.from];if(pc.remoteDescription)pc.addIceCandidate(m.candidate).catch(function(){});else(pc._pendingIce||(pc._pendingIce=[])).push(m.candidate);}else if(m.type==="chat")appendLiveHostChat(m.user,m.text);};
     async function makeHostPeer(pid){
       if(peers[pid])try{peers[pid].close()}catch(e){}
-      var pc=new RTCPeerConnection({iceServers:iceServers});peers[pid]=pc;stream.getTracks().forEach(function(t){pc.addTrack(t,stream);});
+      var pc=new RTCPeerConnection({iceServers:iceServers});peers[pid]=pc;live.stream.getTracks().forEach(function(t){pc.addTrack(t,live.stream);});
       pc.onicecandidate=function(e){if(e.candidate&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"ice",candidate:e.candidate,to:pid}));};
       pc.onconnectionstatechange=function(){if(pc.connectionState==="connected")msg.textContent="🔴 配信中（視聴者と接続済み）";if(pc.connectionState==="failed")msg.textContent="🔴 配信中（視聴者との接続に失敗しました）";};
       var offer=await pc.createOffer();await pc.setLocalDescription(offer);if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"offer",sdp:pc.localDescription,to:pid}));
