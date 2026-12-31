@@ -1211,7 +1211,18 @@ function openLiveStudio(title){
     window.__novaLiveStudio.next[id]=el.nextSibling;
   });
   var video=$("livePreview"),videoArea=overlay.querySelector(".liveStudioVideoArea");
-  if(video)videoArea.appendChild(video);
+  if(!video){
+    video=document.createElement("video");
+    video.id="livePreview";
+    video.autoplay=true;
+    video.muted=true;
+    video.playsInline=true;
+    video.controls=true;
+    video.className="livePreview";
+    videoArea.appendChild(video);
+  }else{
+    videoArea.appendChild(video);
+  }
   var controls=overlay.querySelector(".liveStudioControls");
   ["liveMsg","liveCameraMode","liveScreenMode","liveDeviceRow","liveStart"].forEach(function(id){var el=$(id);if(el)controls.appendChild(el);});
   var chat=$("liveHostChat");if(chat)overlay.querySelector(".liveStudioSide").appendChild(chat);
@@ -1239,10 +1250,13 @@ async function startLive(){
     if(liveCaptureMode==="camera"&&settings.deviceId){liveCameraDeviceId=settings.deviceId;var select=$("liveCameraDevice");if(select)select.value=liveCameraDeviceId;}
     var form=new FormData();form.append("title",title);form.append("description",$("liveDesc").value);if(thumbnailFile)form.append("thumbnail",thumbnailFile);
     var d=await api("/api/live/start",{method:"POST",body:form});
-    var preview=$("livePreview");
     openLiveStudio(title);
-    if(!preview){throw new Error("ライブ映像プレイヤーが見つかりません。ページを再読み込みしてください。");}
+    var preview=$("livePreview");
+    if(!preview)throw new Error("ライブ映像プレイヤーを作成できませんでした。");
     preview.srcObject=stream;
+    preview.muted=true;
+    preview.autoplay=true;
+    if(preview.play)preview.play().catch(function(){});
     preview.classList.remove("hidden");
     msg.textContent=liveCaptureMode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room)),peers={};
