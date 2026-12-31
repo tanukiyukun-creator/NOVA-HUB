@@ -102,10 +102,7 @@ body{background:#0f0f0f;color:#f1f1f1}.topbar{height:64px;background:#0f0f0ff5;b
 .relatedCard small{font-size:11px;color:#8c96aa;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .youtubeComments{margin-top:24px;padding-bottom:30px}
 .youtubeComments h2{font-size:18px}
-@media(max-width:800px){
-  .adminPostToolbar{grid-template-columns:1fr 1fr}
-  .adminPostSearch{grid-column:1/-1}
-.youtubeViewerLayout{grid-template-columns:1fr}.viewerRelated{display:none}}
+@media(max-width:800px){.youtubeViewerLayout{grid-template-columns:1fr}.viewerRelated{display:none}}
 @media(max-width:650px){.viewerModal{inset:60px 0 0}.viewerHeader{padding:0 10px}.viewerBody{padding:0 10px 30px}.viewerMedia{border-radius:0}.viewerWorkTitle{font-size:18px}.viewerActionRow{gap:5px}.viewerStats{width:100%;margin-left:0}}
 
 .sideMenu{position:fixed;inset:0;z-index:5000}
@@ -736,16 +733,6 @@ body.viewerZoomedOpen{overflow:hidden}
 .adminAction.danger{border-color:#63313d;background:#24151a;color:#ffb8c2}
 .adminSelf{padding:8px 4px;color:#748197;font-size:12px}
 .adminBanReason{margin-top:12px;padding:10px 12px;border-radius:9px;background:#25171c;color:#ffb8c2;font-size:12px}
-.adminPostToolbar{display:grid;grid-template-columns:minmax(220px,1fr) repeat(3,minmax(130px,180px));gap:9px;margin:0 0 12px}
-.adminPostSearch{display:flex;align-items:center;gap:8px;min-width:0;border:1px solid #303a4d;background:#111824;border-radius:10px;padding:0 11px}
-.adminPostSearch span{color:#7f8ba0}.adminPostSearch input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#fff;padding:10px 0}
-.adminPostToolbar select{min-width:0;border:1px solid #303a4d;background:#111824;color:#e7edf8;border-radius:10px;padding:10px}
-.adminPostBulk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;border:1px solid #283347;border-radius:11px;background:#0d141f;color:#aebbd0;font-size:12px}
-.adminPostBulk label{display:flex;align-items:center;gap:7px}.adminPostBulkActions{display:flex;gap:7px;flex-wrap:wrap;margin-left:auto}
-.adminPostBulkActions button{border:1px solid #303a4d;background:#182131;color:#e7edf8;border-radius:8px;padding:8px 11px;cursor:pointer}.adminPostBulkActions .danger{border-color:#63313d;background:#24151a;color:#ffb8c2}
-.adminPostRow{display:grid;grid-template-columns:auto 76px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 13px}
-.adminPostCheck input{width:17px;height:17px}.adminPostThumb{width:76px;height:50px;border-radius:8px;object-fit:cover;background:#090d14;border:1px solid #283347;display:flex;align-items:center;justify-content:center;font-size:22px}.adminPostThumbFallback{color:#9aa6bb}
-.adminPostActions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.adminPostActions .adminAction{padding:7px 10px}
 .adminPostList{display:grid;gap:8px}
 .adminPostRow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 15px;border:1px solid #283347;border-radius:11px;background:#111925}
 .adminPostMain{min-width:0}
@@ -759,7 +746,7 @@ body.viewerZoomedOpen{overflow:hidden}
   .adminHero h2{font-size:24px}
   .adminStats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:520px){\n  .adminPostToolbar{grid-template-columns:1fr}\n  .adminPostBulkActions{margin-left:0}\n  .adminPostRow{grid-template-columns:auto 58px minmax(0,1fr)}\n  .adminPostThumb{width:58px;height:42px}\n  .adminPostActions{grid-column:1/-1;justify-content:flex-start}\n
+@media(max-width:520px){
   .adminSection{padding:14px;border-radius:13px}
   .adminStats{grid-template-columns:1fr 1fr;gap:8px}
   .adminStatCard{padding:13px}
