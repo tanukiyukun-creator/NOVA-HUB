@@ -1188,6 +1188,40 @@ async function switchLiveSource(mode){
     await replaceLiveStream(stream,mode);
   }catch(e){var msg=$("liveMsg");if(msg)msg.textContent="切り替えられませんでした: "+e.message;}
 }
+function openLiveStudio(title){
+  if($("liveStudioScreen"))return;
+  var overlay=document.createElement("div");
+  overlay.id="liveStudioScreen";overlay.className="liveStudioScreen";
+  overlay.innerHTML='<div class="liveStudioHeader"><strong>🔴 '+esc(title)+'</strong><span>ライブ配信中</span></div><div class="liveStudioMain"><div class="liveStudioVideoArea"></div><div class="liveStudioSide"><div class="liveStudioControls"></div></div></div>';
+  document.body.appendChild(overlay);
+  document.body.classList.add("liveStudioOpen");
+  var ids=["livePreview","liveMsg","liveCameraMode","liveScreenMode","liveDeviceRow","liveStart","liveHostChat"];
+  window.__novaLiveStudio={nodes:{},parents:{},next:{}};
+  ids.forEach(function(id){
+    var el=$(id);if(!el)return;
+    window.__novaLiveStudio.nodes[id]=el;
+    window.__novaLiveStudio.parents[id]=el.parentNode;
+    window.__novaLiveStudio.next[id]=el.nextSibling;
+  });
+  var video=$("livePreview"),videoArea=overlay.querySelector(".liveStudioVideoArea");
+  if(video)videoArea.appendChild(video);
+  var controls=overlay.querySelector(".liveStudioControls");
+  ["liveMsg","liveCameraMode","liveScreenMode","liveDeviceRow","liveStart"].forEach(function(id){var el=$(id);if(el)controls.appendChild(el);});
+  var chat=$("liveHostChat");if(chat)overlay.querySelector(".liveStudioSide").appendChild(chat);
+  return overlay;
+}
+function closeLiveStudio(){
+  var st=window.__novaLiveStudio;if(!st)return;
+  Object.keys(st.nodes).forEach(function(id){
+    var el=st.nodes[id],parent=st.parents[id],next=st.next[id];
+    if(!el||!parent)return;
+    if(next&&next.parentNode===parent)parent.insertBefore(el,next);else parent.appendChild(el);
+  });
+  var overlay=$("liveStudioScreen");if(overlay)overlay.remove();
+  document.body.classList.remove("liveStudioOpen");
+  window.__novaLiveStudio=null;
+}
+
 async function startLive(){
   var msg=$("liveMsg"),title=$("liveTitle").value.trim()||"NOVA HUB ライブ";
   var thumbnailInput=$("liveThumbnail"),thumbnailFile=thumbnailInput&&thumbnailInput.files&&thumbnailInput.files[0]?thumbnailInput.files[0]:null;
@@ -1198,6 +1232,7 @@ async function startLive(){
     if(liveCaptureMode==="camera"&&settings.deviceId){liveCameraDeviceId=settings.deviceId;var select=$("liveCameraDevice");if(select)select.value=liveCameraDeviceId;}
     var form=new FormData();form.append("title",title);form.append("description",$("liveDesc").value);if(thumbnailFile)form.append("thumbnail",thumbnailFile);
     var d=await api("/api/live/start",{method:"POST",body:form});
+    openLiveStudio(title);
     $("livePreview").srcObject=stream;msg.textContent=liveCaptureMode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room)),peers={};
     var iceConfig=await api("/api/live/config"),iceServers=Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length?iceConfig.iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun.cloudflare.com:3478"}];
@@ -1221,7 +1256,7 @@ async function startLive(){
       var preview=$("livePreview"),ended=$("liveEndedState");
       if(preview){preview.pause();preview.srcObject=null;preview.classList.add("hidden");}
       if(ended){var icon=me&&me.avatarUrl?'<img src="/api/profile/'+encodeURIComponent(me.username)+'/avatar" alt="プレイヤーアイコン">':'<div class="liveEndedIcon">👤</div>';ended.innerHTML=icon+"<b>配信を終了しました</b><small>配信者のアイコンを表示しています。</small>";ended.classList.remove("hidden");}
-      msg.textContent="配信は終了しました。";$("liveStart").textContent="🔴 配信を開始";$("liveStart").disabled=false;$("liveStart").onclick=startLive;
+      msg.textContent="配信は終了しました。";closeLiveStudio();$("liveStart").textContent="🔴 配信を開始";$("liveStart").disabled=false;$("liveStart").onclick=startLive;
       $("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");liveCaptureMode="camera";$("liveDeviceRow").classList.remove("hidden");
     };
   }catch(e){msg.textContent="ライブを開始できませんでした: "+e.message;}
