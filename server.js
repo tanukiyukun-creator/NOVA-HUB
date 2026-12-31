@@ -1031,7 +1031,17 @@ app.get("/api/admin/stats",admin,async(req,res)=>{
   const u=await getUsers();
   res.json({users:u.length,posts:p.length,manga:p.filter(x=>x.type==="manga").length,games:p.filter(x=>x.type==="game").length,videos:p.filter(x=>x.type==="video").length,images:p.filter(x=>x.type==="image").length});
 });
-app.get("/api/admin/users",admin,async(req,res)=>res.json({users:(await getUsers()).map(safe)}));
+app.get("/api/admin/users",admin,async(req,res)=>{
+  const currentUsers=await getUsers();
+  if(!useDB)return res.json({users:currentUsers.map(safe)});
+  const profiles=await pool.query("SELECT user_id AS \"userId\",avatar_url AS \"avatarUrl\" FROM profiles");
+  const avatarByUser=new Map(profiles.rows.map(x=>[String(x.userId),x.avatarUrl||null]));
+  res.json({users:currentUsers.map(function(user){
+    const item=safe(user);
+    item.avatarUrl=avatarByUser.get(String(user.id))||null;
+    return item;
+  })});
+});
 
 app.get("/api/admin/storage",admin,async(req,res)=>{
   if(!useDB)return res.status(503).json({error:"データベースが必要です"});
