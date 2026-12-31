@@ -555,7 +555,10 @@ async function adminLoad(){
       var banButton=x.banned
         ? '<button type="button" class="adminAction" data-unban-user="'+esc(x.id)+'">BAN解除</button>'
         : (x.id===me.id ? '<span class="adminSelf">自分のアカウント</span>' : '<button type="button" class="adminAction danger" data-ban-user="'+esc(x.id)+'">アカウントBAN</button>');
-      return '<article class="adminUserCard"><div class="adminUserTop"><div><div class="adminUserName">'+esc(x.username)+'</div><div class="adminUserMeta">'+esc(roleLabel)+' ・ '+(x.banned?"🚫 BAN中":"● ACTIVE")+'</div></div><span class="adminUserId">ID: '+esc(x.id)+'</span></div><div class="adminPermTitle">ロール</div><select class="adminRoleSelect" data-role-user="'+esc(x.id)+'">'+options+'</select><div class="adminUserActions"><button type="button" class="adminAction primaryAction" data-save-role="'+esc(x.id)+'">ロールを保存</button>'+banButton+'</div>'+(x.banned&&x.banReason?'<div class="adminBanReason">BAN理由：'+esc(x.banReason)+'</div>':'')+'</article>';
+      var adminAvatar=x.avatarUrl
+        ? '<img class="adminUserAvatar" src="/api/profile/'+encodeURIComponent(x.username)+'/avatar" alt="">'
+        : '<span class="adminUserAvatar adminUserAvatarFallback">👤</span>';
+      return '<article class="adminUserCard"><div class="adminUserTop"><div class="adminUserIdentity">'+adminAvatar+'<div><div class="adminUserName">'+esc(x.username)+'</div><div class="adminUserMeta">'+esc(roleLabel)+' ・ '+(x.banned?"🚫 BAN中":"● ACTIVE")+'</div></div></div><span class="adminUserId">ID: '+esc(x.id)+'</span></div><div class="adminPermTitle">ロール</div><select class="adminRoleSelect" data-role-user="'+esc(x.id)+'">'+options+'</select><div class="adminUserActions"><button type="button" class="adminAction primaryAction" data-save-role="'+esc(x.id)+'">ロールを保存</button>'+banButton+'</div>'+(x.banned&&x.banReason?'<div class="adminBanReason">BAN理由：'+esc(x.banReason)+'</div>':'')+'</article>';
     }).join("")||'<div class="adminEmpty">ユーザーがいません。</div>';
 
     $("adminPostCount").textContent=p.length+"件";
