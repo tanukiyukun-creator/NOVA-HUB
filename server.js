@@ -560,16 +560,18 @@ app.post("/api/admin/notifications",admin,async(req,res)=>{
   }else{
     usersQuery=await pool.query("SELECT id FROM users WHERE banned=FALSE");
   }
-  const values=usersQuery.rows.map(u=>[id(),u.id,"admin","管理者からのお知らせ",title+"\n"+body]);
+  const expiresAt=new Date(Date.now()+14*24*60*60*1000).toISOString();
+  const values=usersQuery.rows.map(u=>[id(),u.id,"admin",title,body,expiresAt]);
   if(values.length){
     const placeholders=[]; const params=[];
-    values.forEach((v,idx)=>{const base=idx*5;placeholders.push("($"+(base+1)+",$"+(base+2)+",$"+(base+3)+",$"+(base+4)+",$"+(base+5)+")");params.push(...v);});
-    await pool.query("INSERT INTO notifications(id,user_id,kind,title,body) VALUES "+placeholders.join(","),params);
+    values.forEach((v,idx)=>{const base=idx*6;placeholders.push("($"+(base+1)+",$"+(base+2)+",$"+(base+3)+",$"+(base+4)+",$"+(base+5)+",$"+(base+6)+")");params.push(...v);});
+    await pool.query("INSERT INTO notifications(id,user_id,kind,title,body,expires_at) VALUES "+placeholders.join(","),params);
   }
   res.json({ok:true,count:values.length});
 });
 
 app.get("/api/notifications",login,async(req,res)=>{
+  if(useDB)await pool.query("DELETE FROM notifications WHERE expires_at IS NOT NULL AND expires_at <= NOW()");
   if(!useDB)return res.json({notifications:[]});
   const r=await pool.query("SELECT id,kind,title,body,post_id AS \"postId\",created_at AS \"createdAt\",read_at AS \"readAt\" FROM notifications WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.session.uid]);
   res.json({notifications:r.rows});
