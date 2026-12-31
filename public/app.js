@@ -79,7 +79,7 @@ function update(){
   var navCreate=$("navCreate");
   if(navCreate)navCreate.classList.toggle("hidden",!canCreate);
   var liveMenu=$("menuLive");
-  if(liveMenu)liveMenu.classList.toggle("hidden",!canCreate);
+  if(liveMenu){liveMenu.classList.remove("hidden");liveMenu.textContent=canCreate?"🔴 ライブ配信":"🔴 配信を見る";}
   document.querySelectorAll('[data-menu="create"],[data-menu="manage"]').forEach(function(btn){
     btn.classList.toggle("hidden",!canCreate);
   });
@@ -1032,7 +1032,7 @@ function feature(title,html){
 }
 async function featureOpen(kind){
   if(!me){show("auth");return;}
-  if(kind==="live" && !["superadmin","creator"].includes(me.role)){show("home");return;}
+  if(kind==="live" && !me){show("auth");return;}
   if(kind==="notifications"){
     var b=feature("通知","<p class='muted'>チャンネル登録やライブ開始などの通知。</p><div id='featureList'>読み込み中…</div>");
     try{var d=await api("/api/notifications");$("featureList").innerHTML=d.notifications.length?d.notifications.map(function(n){return "<div class='featureItem'><b>"+esc(n.title)+"</b><p>"+esc(n.body)+"</p><small>"+esc(n.createdAt||"")+"</small></div>"}).join(""):"<p class='muted'>通知はありません。</p>";await api("/api/notifications/read",{method:"POST"});}catch(e){$("featureList").textContent=e.message}
@@ -1113,7 +1113,7 @@ async function featureOpen(kind){
     try{var d=await api("/api/community");$("featureList").innerHTML=d.posts.length?d.posts.map(function(p){return "<div class='featureItem'><b>@"+esc(p.username)+"</b><p>"+esc(p.body)+"</p>"+(p.options&&p.options!=="[]"? "<small>投票: "+esc(p.options)+"</small>":"")+"</div>"}).join(""):"<p class='muted'>まだ投稿がありません。</p>"}catch(e){$("featureList").textContent=e.message}
     $("communitySend").onclick=async function(){var opts=[$("poll1").value,$("poll2").value].filter(Boolean);await api("/api/community",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:$("communityBody").value,options:opts})});featureOpen("community")}
   }else if(kind==="live"){
-    feature("ライブ配信",'<div class="liveStudio"><h3>🔴 配信中のライブ</h3><div id="activeLives">読み込み中…</div><hr><p class="muted">カメラ配信または端末画面の共有でライブ配信できます。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video></div>');
+    feature(me&&["superadmin","creator"].includes(me.role)?"ライブ配信":"配信中のライブ",'<div class="liveStudio"><h3>🔴 配信中のライブ</h3><div id="activeLives">読み込み中…</div>'+(me&&["superadmin","creator"].includes(me.role)?'<hr><p class="muted">カメラ配信または端末画面の共有でライブ配信できます。</p><input id="liveTitle" placeholder="配信タイトル"><textarea id="liveDesc" placeholder="説明"></textarea><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p><video id="livePreview" class="livePreview" autoplay playsinline muted></video>':'<p class="muted">現在配信中のライブを選択すると視聴できます。</p>')+'</div>');
     $("liveStart").onclick=startLive;
     $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");};
     $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");};
