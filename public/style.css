@@ -863,3 +863,5 @@ body.viewerZoomedOpen{overflow:hidden}
   .bugReportInfo{display:block}
   .bugReportInfo strong{display:block;margin-top:5px}
 }
+
+.notificationItem{padding:16px 18px!important;margin-bottom:14px;border:1px solid rgba(255,255,255,.12);border-radius:12px}.notificationTitle{font-size:17px;font-weight:700;margin-bottom:10px;line-height:1.5}.notificationBody{font-size:15px;line-height:1.8;white-space:pre-wrap}.notificationItem small{display:block;margin-top:10px;opacity:.65}
