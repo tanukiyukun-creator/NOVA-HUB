@@ -8,10 +8,16 @@
   "theme_color":"#0b0f18",
   "icons":[
     {
-      "src":"/icon-mark.svg?v=20261231-mark-only-2",
+      "src":"/icon-mark.svg?v=20261231-desktop-mark-4",
+      "sizes":"192x192",
+      "type":"image/svg+xml",
+      "purpose":"any"
+    },
+    {
+      "src":"/icon-mark.svg?v=20261231-desktop-mark-4",
       "sizes":"512x512",
       "type":"image/svg+xml",
-      "purpose":"any maskable"
+      "purpose":"any"
     }
   ]
 }
