@@ -695,12 +695,20 @@ app.get("/api/live/config",login,async(req,res)=>{
   res.json({iceServers:servers,turnEnabled:urls.length>0&&!!username&&!!credential});
 });
 
-app.post("/api/live/start",login,async(req,res)=>{
+app.post("/api/live/start",login,memoryUpload.single("thumbnail"),async(req,res)=>{
   if(!useDB)return res.status(503).json({error:"ライブ配信にはデータベースが必要です"});
   const room=id();const title=String(req.body.title||"NOVA HUB ライブ").trim().slice(0,120);
+  const description=String(req.body.description||"").slice(0,2000);
   const postId=id();
-  await pool.query("INSERT INTO posts(id,title,description,type,author,author_id,file_url,file_urls,comments_enabled,views_count,html_content,created_at,visibility,live_room) SELECT $1,$2,$3,'video',u.username,u.id,NULL,'[]',true,0,NULL,NOW(),'public',$4 FROM users u WHERE u.id=$5",[postId,title,String(req.body.description||""),room,req.session.uid]);
-  res.json({room,postId});
+  let thumbnailUrl=null;
+  if(req.file){
+    try{
+      const stored=await uploadToStorage(req.file.buffer,req.file.mimetype,"live-thumbnails",req.file.originalname);
+      thumbnailUrl=stored.secure_url;
+    }catch(e){console.error("live thumbnail upload error:",e);return res.status(500).json({error:"ライブサムネイルを保存できませんでした"});}
+  }
+  await pool.query("INSERT INTO posts(id,title,description,type,author,author_id,file_url,file_urls,thumbnail_url,comments_enabled,views_count,html_content,created_at,visibility,live_room) SELECT $1,$2,$3,'video',u.username,u.id,NULL,'[]',$4,true,0,NULL,NOW(),'public',$5 FROM users u WHERE u.id=$6",[postId,title,description,thumbnailUrl,room,req.session.uid]);
+  res.json({room,postId,thumbnailUrl});
 });
 app.post("/api/live/end",login,async(req,res)=>{
   if(!useDB)return res.json({ok:true});
