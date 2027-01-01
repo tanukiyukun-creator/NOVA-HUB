@@ -320,7 +320,12 @@ function mediaUrl(p,index){
   return "/api/posts/"+encodeURIComponent(p.id)+"/file"+(Number(index||0)>0?"?page="+Number(index):"");
 }
 function thumbnailUrl(p){
-  return p.thumbnailUrl ? "/api/posts/"+encodeURIComponent(p.id)+"/thumbnail" : (fileUrls(p).length&&p.type==="image" ? mediaUrl(p,0) : "");
+  if(p.thumbnailUrl){
+    // ライブ配信はアップロード済みのサムネイルURLを直接表示する。
+    // 通常作品は既存のプロキシ経由で表示する。
+    return p.liveRoom ? String(p.thumbnailUrl) : "/api/posts/"+encodeURIComponent(p.id)+"/thumbnail";
+  }
+  return p.liveRoom&&p.avatarUrl ? "/api/profile/"+encodeURIComponent(p.author)+"/avatar" : (fileUrls(p).length&&p.type==="image" ? mediaUrl(p,0) : "");
 }
 function avatarUrl(p){
   return p.avatarUrl ? "/api/profile/"+encodeURIComponent(p.author)+"/avatar" : "";
