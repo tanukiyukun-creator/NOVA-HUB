@@ -1158,7 +1158,8 @@ async function loadLiveCameraDevices(){
 }
 function appendLiveHostChat(user,text){
   var list=$("liveHostChatList");if(!list)return;
-  list.insertAdjacentHTML("beforeend","<div><b>@"+esc(user||"user")+"</b> "+esc(text||"")+"</div>");
+  list.insertAdjacentHTML("beforeend","<div class="liveChatMessage"><b>@"+esc(user||"user")+"</b><p>"+esc(text||"")+"</p></div>");
+  var count=$("liveHostChatCount");if(count)count.textContent=String(list.children.length);
   list.scrollTop=list.scrollHeight;
 }
 function sendLiveHostChat(){
@@ -1323,7 +1324,17 @@ function openLiveStudio(title){
     else{liveVideoOff=false;tracks.forEach(function(t){t.enabled=true;});updateLiveVisualState();broadcastLiveState("live");}
   };
 
-  var chat=$("liveHostChat");if(chat)overlay.querySelector(".liveStudioSide").appendChild(chat);
+  var chat=$("liveHostChat");
+  if(!chat){
+    chat=document.createElement("section");
+    chat.id="liveHostChat";
+    chat.className="liveHostChat";
+    chat.innerHTML='<div class="liveChatHead"><div><b>💬 ライブコメント</b><small>視聴者のコメントがここに表示されます</small></div><span id="liveHostChatCount">0</span></div><div id="liveHostChatList" class="liveHostChatList"></div><div class="liveChatForm"><input id="liveHostChatInput" maxlength="200" placeholder="コメントに返信…"><button id="liveHostChatSend" type="button">送信</button></div>';
+    document.body.appendChild(chat);
+    $("liveHostChatSend").onclick=sendLiveHostChat;
+    $("liveHostChatInput").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendLiveHostChat();}});
+  }
+  overlay.querySelector(".liveStudioSide").appendChild(chat);
   return overlay;
 }
 function closeLiveStudio(){
@@ -1393,7 +1404,7 @@ async function startLive(){
 }
 async function openLiveViewer(p){
   var modal=$("viewerModal"),body=$("viewerBody");
-  body.innerHTML='<div class="liveViewer"><video id="liveRemote" autoplay playsinline controls poster="'+esc(p.thumbnailUrl||p.avatarUrl||"")+'"></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div><div class="liveChat"><h3>ライブ</h3><div id="liveChatList"></div><div><input id="liveChatInput" maxlength="200" placeholder="メッセージ"><button id="liveChatSend">送信</button></div></div></div>';
+  body.innerHTML='<div class="liveViewer"><div class="liveViewerVideo"><video id="liveRemote" autoplay playsinline controls poster="'+esc(p.thumbnailUrl||p.avatarUrl||"")+'"></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div></div><div class="liveChat"><div class="liveChatHead"><div><b>💬 ライブコメント</b><small>配信中のコメント</small></div><span id="liveChatCount">0</span></div><div id="liveChatList" class="liveChatList"></div><div class="liveChatForm"><input id="liveChatInput" maxlength="200" placeholder="コメントを入力"><button id="liveChatSend">送信</button></div></div></div>';
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
   var remote=$("liveRemote"),status=$("liveConnectionStatus");
   var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(p.liveRoom));
@@ -1457,11 +1468,12 @@ async function openLiveViewer(p){
       var ov=remote.parentElement&&remote.parentElement.querySelector(".liveProfileOverlay");
       if(m.state==="paused"||m.state==="video_off"){if(!ov){ov=document.createElement("div");ov.className="liveProfileOverlay";ov.style.cssText="position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#080b12;";var avatar=p.avatarUrl?String(p.avatarUrl):"";ov.innerHTML=avatar?"<img src=\""+esc(avatar)+"\" alt=\"プレイヤーアイコン\">":"<div class=\"liveProfileFallback\">👤</div>";remote.parentElement.appendChild(ov);}}else if(ov){ov.remove();}
     }else if(m.type==="chat"){
-      $("liveChatList").insertAdjacentHTML("beforeend","<div><b>@"+esc(m.user||"user")+"</b> "+esc(m.text||"")+"</div>");
+      var chatList=$("liveChatList");if(chatList){chatList.insertAdjacentHTML("beforeend","<div class="liveChatMessage"><b>@"+esc(m.user||"user")+"</b><p>"+esc(m.text||"")+"</p></div>");chatList.scrollTop=chatList.scrollHeight;var count=$("liveChatCount");if(count)count.textContent=String(chatList.children.length);}
     }
   };
   ws.onerror=function(){status.textContent="⚠️ ライブ通信に接続できませんでした";};
-  $("liveChatSend").onclick=function(){var i=$("liveChatInput");if(!i.value.trim())return;ws.send(JSON.stringify({type:"chat",user:me.username,text:i.value.trim()}));i.value="";};
+  $("liveChatSend").onclick=function(){var i=$("liveChatInput");if(!i||!i.value.trim()||!me)return;ws.send(JSON.stringify({type:"chat",user:me.username,text:i.value.trim() }));i.value="";};
+  $("liveChatInput").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("liveChatSend").click();}});
   try{await api("/api/posts/"+encodeURIComponent(p.id)+"/view");await api("/api/posts/"+encodeURIComponent(p.id)+"/history",{method:"POST"});}catch(e){}
   $("viewerBack").onclick=function(){try{ws.close();if(pc)pc.close();}catch(e){}closeWork();};
 }
