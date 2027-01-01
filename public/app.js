@@ -1402,7 +1402,18 @@ async function startLive(){
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room)),peers={};
     var iceConfig=await api("/api/live/config"),iceServers=Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length?iceConfig.iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun.cloudflare.com:3478"}];
     ws.onopen=function(){ws.send(JSON.stringify({type:"host"}));};
-    ws.onmessage=function(ev){var m;try{m=JSON.parse(ev.data)}catch{return};if(m.type==="join")makeHostPeer(m.from);else if(m.type==="answer"&&peers[m.from])peers[m.from].setRemoteDescription(m.sdp).catch(function(e){console.error("answer",e);});else if(m.type==="ice"&&peers[m.from]){var pc=peers[m.from];if(pc.remoteDescription)pc.addIceCandidate(m.candidate).catch(function(){});else(pc._pendingIce||(pc._pendingIce=[])).push(m.candidate);}else if(m.type==="chat")appendLiveHostChat({name:m.user,avatarUrl:m.avatarUrl},m.text);};
+    ws.onmessage=function(ev){
+      var m;try{m=JSON.parse(ev.data)}catch{return};
+      if(m.type==="join")makeHostPeer(m.from);
+      else if(m.type==="answer"&&peers[m.from])peers[m.from].setRemoteDescription(m.sdp).catch(function(e){console.error("answer",e);});
+      else if(m.type==="ice"&&peers[m.from]){
+        var pc=peers[m.from];
+        if(pc.remoteDescription)pc.addIceCandidate(m.candidate).catch(function(){});
+        else(pc._pendingIce||(pc._pendingIce=[])).push(m.candidate);
+      }else if(m.type==="chatHistory"){
+        if(Array.isArray(m.messages))m.messages.forEach(function(x){appendLiveHostChat({name:x.user,avatarUrl:x.avatarUrl},x.text);});
+      }else if(m.type==="chat")appendLiveHostChat({name:m.user,avatarUrl:m.avatarUrl},m.text);
+    };
     async function makeHostPeer(pid){
       if(peers[pid])try{peers[pid].close()}catch(e){}
       var pc=new RTCPeerConnection({iceServers:iceServers});peers[pid]=pc;window.__novaLive.stream.getTracks().forEach(function(t){pc.addTrack(t,window.__novaLive.stream);});
@@ -1492,6 +1503,17 @@ async function openLiveViewer(p){
     }else if(m.type==="liveState"){
       var ov=remote.parentElement&&remote.parentElement.querySelector(".liveProfileOverlay");
       if(m.state==="paused"||m.state==="video_off"){if(!ov){ov=document.createElement("div");ov.className="liveProfileOverlay";ov.style.cssText="position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#080b12;";var avatar=p.avatarUrl?String(p.avatarUrl):"";ov.innerHTML=avatar?"<img src=\""+esc(avatar)+"\" alt=\"プレイヤーアイコン\">":"<div class=\"liveProfileFallback\">👤</div>";remote.parentElement.appendChild(ov);}}else if(ov){ov.remove();}
+    }else if(m.type==="chatHistory"){
+      var historyList=$("liveChatList");
+      if(historyList&&Array.isArray(m.messages)){
+        m.messages.forEach(function(x){
+          var avatar=x.avatarUrl?String(x.avatarUrl):"";
+          var name=x.user?String(x.user):"user";
+          historyList.insertAdjacentHTML("beforeend",'<div class="liveChatMessage liveChatUserMessage">'+(avatar?'<img class="liveChatAvatar" src="'+esc(avatar)+'" alt="">':'<div class="liveChatAvatarFallback">👤</div>')+'<div><b>'+esc(name)+'</b><p>'+esc(x.text||"")+'</p></div></div>');
+        });
+        historyList.scrollTop=historyList.scrollHeight;
+        var historyCount=$("liveChatCount");if(historyCount)historyCount.textContent=String(historyList.children.length);
+      }
     }else if(m.type==="chat"){
       var chatList=$("liveChatList");if(chatList){var avatar=m.avatarUrl?String(m.avatarUrl):"";var name=m.user?String(m.user):"user";chatList.insertAdjacentHTML("beforeend",'<div class="liveChatMessage liveChatUserMessage">'+(avatar?'<img class="liveChatAvatar" src="'+esc(avatar)+'" alt="">':'<div class="liveChatAvatarFallback">👤</div>')+'<div><b>'+esc(name)+'</b><p>'+esc(m.text||"")+'</p></div></div>');chatList.scrollTop=chatList.scrollHeight;var count=$("liveChatCount");if(count)count.textContent=String(chatList.children.length);}
     }
