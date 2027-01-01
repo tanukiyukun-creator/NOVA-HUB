@@ -1449,6 +1449,7 @@ async function openLiveViewer(p){
   ws.onopen=function(){
     status.textContent="🔴 配信を探しています…";
     ws.send(JSON.stringify({type:"join"}));
+    if(typeof updateLiveChatInputState==="function")updateLiveChatInputState();
   };
   ws.onmessage=async function(ev){
     var m;try{m=JSON.parse(ev.data)}catch{return};
