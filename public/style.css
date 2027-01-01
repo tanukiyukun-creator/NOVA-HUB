@@ -1015,3 +1015,42 @@ body.liveStudioOpen{overflow:hidden}
   .liveSetup h3,.liveBrowse h3{font-size:21px}
   .liveSetupBlock{padding:13px}
 }
+
+
+/* Live: readable video + clearly visible comments */
+.liveViewer{width:min(1400px,100%);max-width:none;padding:18px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:stretch}
+.liveViewerVideo{min-width:0;position:relative;background:#000;border-radius:12px;overflow:hidden;min-height:0;display:flex;align-items:center;justify-content:center}
+.liveViewer #liveRemote{width:100%;height:min(72vh,760px);max-height:none;background:#000;object-fit:contain;border-radius:0}
+.liveViewer .liveBadge{position:absolute;left:12px;top:12px;z-index:3;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.7);font-size:12px;font-weight:700}
+.liveChat{min-width:0;height:min(72vh,760px);display:flex;flex-direction:column;background:#111722;border:1px solid #283348;border-radius:12px;overflow:hidden}
+.liveChatHead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px;border-bottom:1px solid #29354a;background:#151d2a}
+.liveChatHead>div{display:flex;flex-direction:column;min-width:0}
+.liveChatHead b{font-size:15px}
+.liveChatHead small{margin-top:3px;color:#8f9bb0;font-size:11px}
+.liveChatHead>span{min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:#27344a;display:grid;place-items:center;color:#cdd7e7;font-size:11px}
+.liveChatList,.liveHostChatList{flex:1;min-height:120px;max-height:none;overflow:auto;padding:8px 12px;scroll-behavior:smooth}
+.liveChatMessage{padding:10px 4px;border-bottom:1px solid #222d3d;line-height:1.35}
+.liveChatMessage:last-child{border-bottom:0}
+.liveChatMessage b{font-size:12px;color:#9fdcff}
+.liveChatMessage p{margin:3px 0 0;color:#e8edf5;font-size:13px;white-space:pre-wrap;word-break:break-word}
+.liveChatForm{display:flex;gap:8px;padding:10px;border-top:1px solid #29354a;background:#0d131d}
+.liveChatForm input{flex:1;min-width:0;padding:10px 12px;border-radius:20px}
+.liveChatForm button{flex:none;border-radius:20px;background:#fff;color:#111;border:0;font-weight:700;padding:9px 15px}
+.liveStudioSide{display:flex;flex-direction:column}
+.liveStudioControls{flex:none}
+.liveStudioSide #liveHostChat{display:flex;flex:1;min-height:260px;margin-top:16px}
+.liveStudioSide #liveHostChatList{flex:1;min-height:0;max-height:none}
+.liveStudioSide .liveChatHead{flex:none}
+@media(max-width:900px){
+  .liveViewer{grid-template-columns:1fr;gap:10px;padding:10px}
+  .liveViewer #liveRemote{height:52vh}
+  .liveChat{height:38vh;min-height:250px}
+}
+@media(max-width:600px){
+  .liveViewer{padding:8px}
+  .liveViewer #liveRemote{height:42vh}
+  .liveChat{height:42vh;min-height:230px}
+  .liveChatHead{padding:11px 12px}
+  .liveChatForm{padding:8px}
+  .liveChatForm input{font-size:14px}
+}
