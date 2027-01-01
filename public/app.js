@@ -79,7 +79,7 @@ function update(){
   var navCreate=$("navCreate");
   if(navCreate)navCreate.classList.toggle("hidden",!canCreate);
   var liveMenu=$("menuLive");
-  if(liveMenu){liveMenu.classList.remove("hidden");liveMenu.textContent="🔴 配信を見る";}
+  if(liveMenu)liveMenu.classList.add("hidden");
   var liveStartMenu=$("menuLiveStart");
   if(liveStartMenu)liveStartMenu.classList.toggle("hidden",!canCreate);
   document.querySelectorAll('[data-menu="create"],[data-menu="manage"]').forEach(function(btn){
