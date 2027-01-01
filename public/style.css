@@ -1054,3 +1054,264 @@ body.liveStudioOpen{overflow:hidden}
   .liveChatForm{padding:8px}
   .liveChatForm input{font-size:14px}
 }
+
+
+/* ===== Live UI responsive final ===== */
+.liveViewer{
+  width:100%;
+  max-width:none;
+  height:100%;
+  min-height:0;
+  padding:12px;
+  box-sizing:border-box;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 360px;
+  gap:12px;
+  align-items:stretch;
+}
+.liveViewerVideo{
+  position:relative;
+  min-width:0;
+  min-height:0;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  border-radius:12px;
+  background:#000;
+}
+.liveViewer #liveRemote{
+  width:100%;
+  height:100%;
+  max-height:none;
+  min-height:0;
+  background:#000;
+  object-fit:contain;
+  border-radius:12px;
+}
+.liveViewer .liveBadge{
+  position:absolute;
+  top:12px;
+  left:12px;
+  z-index:4;
+  padding:6px 10px;
+  border-radius:999px;
+  background:rgba(8,12,18,.82);
+  backdrop-filter:blur(8px);
+  font-size:12px;
+  font-weight:700;
+}
+.liveViewer .liveProfileOverlay{
+  position:absolute!important;
+  inset:0!important;
+  z-index:5!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  background:#080b12!important;
+}
+.liveViewer .liveProfileOverlay img{
+  width:min(120px,25vw);
+  height:min(120px,25vw);
+  border-radius:50%;
+  object-fit:cover;
+  border:1px solid #354158;
+}
+.liveChat{
+  min-width:0;
+  min-height:0;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  background:#111722;
+  border:1px solid #283348;
+  border-radius:12px;
+  overflow:hidden;
+}
+.liveChatList,.liveHostChatList{
+  flex:1;
+  min-height:0;
+  max-height:none;
+  overflow:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  padding:8px 12px;
+}
+.liveChatForm{
+  flex:none;
+  display:flex;
+  gap:8px;
+  padding:10px;
+  padding-bottom:max(10px,env(safe-area-inset-bottom));
+}
+.liveChatForm input{
+  min-width:0;
+  min-height:42px;
+  box-sizing:border-box;
+  font-size:15px;
+}
+.liveChatForm button{
+  min-width:58px;
+  min-height:42px;
+  touch-action:manipulation;
+}
+.liveChatForm input:disabled,.liveChatForm button:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+}
+
+.liveStudioScreen{
+  height:100dvh;
+  min-height:100svh;
+  padding-bottom:env(safe-area-inset-bottom);
+  box-sizing:border-box;
+}
+.liveStudioHeader{
+  padding-top:env(safe-area-inset-top);
+  height:calc(58px + env(safe-area-inset-top));
+  min-height:calc(58px + env(safe-area-inset-top));
+}
+.liveStudioMain{
+  min-height:0;
+  height:calc(100dvh - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.liveStudioVideoArea{
+  min-height:0;
+  overflow:hidden;
+}
+.liveStudioVideoArea #livePreview{
+  width:100%;
+  height:100%;
+  max-height:none;
+  min-height:0;
+  object-fit:contain;
+}
+.liveStudioSide{
+  min-height:0;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+.liveStudioControls{
+  flex:none;
+  max-height:48%;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding-bottom:4px;
+}
+.liveStudioSide #liveHostChat{
+  flex:1;
+  min-height:0;
+  margin-top:10px;
+  overflow:hidden;
+}
+.liveStudioSide #liveHostChatList{
+  flex:1;
+  min-height:0;
+  max-height:none;
+  overflow:auto;
+  -webkit-overflow-scrolling:touch;
+}
+.liveStudioQuickControls{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  width:100%;
+}
+.liveStudioQuickControls button{
+  min-height:42px;
+  touch-action:manipulation;
+}
+
+@media (max-width:900px){
+  .viewerPanel{
+    width:100%;
+    height:100dvh;
+    max-height:none;
+    border-radius:0;
+  }
+  .viewerHeader{
+    height:52px;
+    min-height:52px;
+    padding-left:max(10px,env(safe-area-inset-left));
+    padding-right:max(10px,env(safe-area-inset-right));
+  }
+  .viewerBody{
+    min-height:0;
+  }
+  .liveViewer{
+    height:100%;
+    grid-template-columns:1fr;
+    grid-template-rows:minmax(0,52dvh) minmax(230px,1fr);
+    gap:8px;
+    padding:8px;
+  }
+  .liveViewerVideo{
+    min-height:0;
+  }
+  .liveChat{
+    min-height:230px;
+  }
+  .liveStudioMain{
+    grid-template-columns:1fr;
+    grid-template-rows:minmax(0,52dvh) minmax(250px,1fr);
+  }
+  .liveStudioControls{
+    max-height:45%;
+  }
+}
+
+@media (max-width:900px) and (orientation:landscape){
+  .liveViewer{
+    grid-template-columns:minmax(0,1fr) 320px;
+    grid-template-rows:1fr;
+  }
+  .liveStudioMain{
+    grid-template-columns:minmax(0,1fr) 320px;
+    grid-template-rows:1fr;
+  }
+  .liveStudioControls{
+    max-height:42%;
+  }
+}
+
+@media (max-width:600px){
+  .liveViewer{
+    grid-template-rows:minmax(0,46dvh) minmax(220px,1fr);
+    padding:6px;
+    gap:6px;
+  }
+  .liveChatHead{
+    padding:10px 12px;
+  }
+  .liveChatHead b{
+    font-size:14px;
+  }
+  .liveChatMessage{
+    padding:9px 4px;
+  }
+  .liveChatForm{
+    padding:7px;
+  }
+  .liveChatForm input{
+    font-size:16px;
+  }
+  .liveStudioMain{
+    grid-template-rows:minmax(0,46dvh) minmax(250px,1fr);
+  }
+  .liveStudioSide{
+    padding:8px;
+  }
+}
+
+@media (max-width:600px) and (orientation:landscape){
+  .liveViewer{
+    grid-template-columns:minmax(0,1fr) 300px;
+    grid-template-rows:1fr;
+  }
+  .liveStudioMain{
+    grid-template-columns:minmax(0,1fr) 300px;
+    grid-template-rows:1fr;
+  }
+}
