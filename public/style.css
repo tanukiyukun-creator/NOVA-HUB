@@ -1322,3 +1322,64 @@ body.liveStudioOpen{overflow:hidden}
 .liveChatUserMessage>div:last-child{min-width:0;flex:1}
 .liveChatAvatar,.liveChatAvatarFallback{width:30px;height:30px;min-width:30px;border-radius:50%;object-fit:cover;background:#202a3a;display:flex;align-items:center;justify-content:center;font-size:16px}
 .liveChatUserMessage b{display:block}
+
+
+/* ===== Live studio desktop: comments stay fully visible ===== */
+.liveStudioMain{
+  grid-template-columns:minmax(0,1fr) 430px;
+}
+.liveStudioSide{
+  min-height:0;
+  height:100%;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+.liveStudioControls{
+  flex:0 0 auto;
+  min-height:0;
+  max-height:48%;
+  overflow:auto;
+  padding-right:4px;
+}
+.liveStudioSide #liveHostChat{
+  flex:1 1 auto;
+  min-height:220px;
+  height:auto;
+  margin-top:12px;
+  overflow:hidden;
+}
+.liveStudioSide #liveHostChatList{
+  flex:1 1 auto;
+  min-height:0;
+  max-height:none;
+  overflow-y:auto;
+  overflow-x:hidden;
+}
+.liveStudioSide .liveChatForm{
+  flex:0 0 auto;
+}
+.liveStudioSide #liveHostChatInput{
+  min-width:0;
+}
+@media(min-width:1200px){
+  .liveStudioMain{grid-template-columns:minmax(0,1fr) 460px}
+}
+@media(max-width:800px){
+  .liveStudioMain{
+    grid-template-columns:1fr;
+    grid-template-rows:minmax(0,58vh) minmax(0,42vh);
+  }
+  .liveStudioSide{
+    height:auto;
+    overflow:hidden;
+  }
+  .liveStudioControls{
+    max-height:46%;
+    overflow:auto;
+  }
+  .liveStudioSide #liveHostChat{
+    min-height:180px;
+    margin-top:10px;
+  }
+}
