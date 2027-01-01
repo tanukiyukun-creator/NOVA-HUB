@@ -1468,7 +1468,7 @@ async function openLiveViewer(p){
       var ov=remote.parentElement&&remote.parentElement.querySelector(".liveProfileOverlay");
       if(m.state==="paused"||m.state==="video_off"){if(!ov){ov=document.createElement("div");ov.className="liveProfileOverlay";ov.style.cssText="position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#080b12;";var avatar=p.avatarUrl?String(p.avatarUrl):"";ov.innerHTML=avatar?"<img src=\""+esc(avatar)+"\" alt=\"プレイヤーアイコン\">":"<div class=\"liveProfileFallback\">👤</div>";remote.parentElement.appendChild(ov);}}else if(ov){ov.remove();}
     }else if(m.type==="chat"){
-      var chatList=$("liveChatList");if(chatList){chatList.insertAdjacentHTML("beforeend","<div class="liveChatMessage"><b>@"+esc(m.user||"user")+"</b><p>"+esc(m.text||"")+"</p></div>");chatList.scrollTop=chatList.scrollHeight;var count=$("liveChatCount");if(count)count.textContent=String(chatList.children.length);}
+      var chatList=$("liveChatList");if(chatList){chatList.insertAdjacentHTML("beforeend",'<div class="liveChatMessage"><b>@'+esc(m.user||"user")+'</b><p>'+esc(m.text||"")+'</p></div>');chatList.scrollTop=chatList.scrollHeight;var count=$("liveChatCount");if(count)count.textContent=String(chatList.children.length);}
     }
   };
   ws.onerror=function(){status.textContent="⚠️ ライブ通信に接続できませんでした";};
