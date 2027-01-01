@@ -1231,29 +1231,44 @@ function openLiveStudio(title){
   controls.appendChild(liveButtons);
   var videoToggle=$("liveVideoToggle"),audioToggle=$("liveAudioToggle");
   var livePaused=false;
-  var pauseButton=document.createElement("button");
-  pauseButton.type="button";pauseButton.id="livePauseToggle";pauseButton.className="ghost";pauseButton.textContent="⏸ 配信一時停止";
-  controls.appendChild(pauseButton);
+  var liveVideoOff=false;
   function liveProfileUrl(){return me&&me.avatarUrl?"/api/profile/"+encodeURIComponent(me.username)+"/avatar":"";}
-  function showLiveProfileOverlay(video){if(!video||!video.parentElement)return;var old=video.parentElement.querySelector(".liveProfileOverlay");if(old)old.remove();var ov=document.createElement("div");ov.className="liveProfileOverlay";ov.style.cssText="position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#080b12;";var avatar=liveProfileUrl();ov.innerHTML=avatar?"<img src=\""+esc(avatar)+"\" alt=\"プレイヤーアイコン\">":"<div class=\"liveProfileFallback\">👤</div>";video.parentElement.appendChild(ov);}
+  function showLiveProfileOverlay(video){
+    if(!video||!video.parentElement)return;
+    var old=video.parentElement.querySelector(".liveProfileOverlay");if(old)old.remove();
+    var ov=document.createElement("div");ov.className="liveProfileOverlay";
+    ov.style.cssText="position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#080b12;";
+    var avatar=liveProfileUrl();
+    ov.innerHTML=avatar?"<img src=\""+esc(avatar)+"\" alt=\"プレイヤーアイコン\">":"<div class=\"liveProfileFallback\">👤</div>";
+    video.parentElement.appendChild(ov);
+  }
   function hideLiveProfileOverlay(video){if(video&&video.parentElement){var ov=video.parentElement.querySelector(".liveProfileOverlay");if(ov)ov.remove();}}
   function broadcastLiveState(state){var live=window.__novaLive;if(live&&live.ws&&live.ws.readyState===WebSocket.OPEN)live.ws.send(JSON.stringify({type:"liveState",state:state}));}
-  if(videoToggle)videoToggle.onclick=function(){var live=window.__novaLive;if(!live||!live.stream)return;var tracks=live.stream.getVideoTracks(),enabled=tracks.some(function(t){return t.enabled;});tracks.forEach(function(t){t.enabled=!enabled;});videoToggle.textContent=enabled?"📹 画面ON":"📹 画面OFF";if(enabled){showLiveProfileOverlay($("livePreview"));broadcastLiveState("video_off");}else{hideLiveProfileOverlay($("livePreview"));broadcastLiveState("live");}};
-  if(audioToggle)audioToggle.onclick=function(){var live=window.__novaLive;if(!live||!live.stream)return;var tracks=live.stream.getAudioTracks(),enabled=tracks.some(function(t){return t.enabled;});tracks.forEach(function(t){t.enabled=!enabled;});audioToggle.textContent=enabled?"🎙️ ボイスON":"🎙️ ボイスOFF";};
-  pauseButton.onclick=function(){var live=window.__novaLive;if(!live||!live.stream)return;var tracks=live.stream.getVideoTracks();livePaused=!livePaused;tracks.forEach(function(t){t.enabled=!livePaused;});pauseButton.textContent=livePaused?"▶️ 配信を再開":"⏸ 配信一時停止";if(livePaused){showLiveProfileOverlay($("livePreview"));broadcastLiveState("paused");}else{hideLiveProfileOverlay($("livePreview"));broadcastLiveState("live");}};
-
+  function updateLiveVisualState(){
+    var preview=$("livePreview");
+    if(livePaused||liveVideoOff)showLiveProfileOverlay(preview);else hideLiveProfileOverlay(preview);
+    if(videoToggle){videoToggle.textContent=liveVideoOff?"📹 画面ON":"📹 画面OFF";videoToggle.disabled=livePaused;}
+    pauseButton.textContent=livePaused?"▶️ 配信を再開":"⏸ 配信一時停止";
+  }
+  var pauseButton=document.createElement("button");
+  pauseButton.type="button";pauseButton.id="livePauseToggle";pauseButton.className="ghost";pauseButton.textContent="⏸ 配信一時停止";controls.appendChild(pauseButton);
   if(videoToggle)videoToggle.onclick=function(){
-    var live=window.__novaLive;if(!live||!live.stream)return;
-    var tracks=live.stream.getVideoTracks(),enabled=tracks.some(function(t){return t.enabled;});
-    tracks.forEach(function(t){t.enabled=!enabled;});
-    videoToggle.textContent=enabled?"📹 画面ON":"📹 画面OFF";
+    var live=window.__novaLive;if(!live||!live.stream||livePaused)return;
+    var tracks=live.stream.getVideoTracks();liveVideoOff=!liveVideoOff;tracks.forEach(function(t){t.enabled=!liveVideoOff;});
+    updateLiveVisualState();broadcastLiveState(liveVideoOff?"video_off":"live");
   };
   if(audioToggle)audioToggle.onclick=function(){
     var live=window.__novaLive;if(!live||!live.stream)return;
     var tracks=live.stream.getAudioTracks(),enabled=tracks.some(function(t){return t.enabled;});
-    tracks.forEach(function(t){t.enabled=!enabled;});
-    audioToggle.textContent=enabled?"🎙️ ボイスON":"🎙️ ボイスOFF";
+    tracks.forEach(function(t){t.enabled=!enabled;});audioToggle.textContent=enabled?"🎙️ ボイスON":"🎙️ ボイスOFF";
   };
+  pauseButton.onclick=function(){
+    var live=window.__novaLive;if(!live||!live.stream)return;
+    livePaused=!livePaused;var tracks=live.stream.getVideoTracks();
+    if(livePaused){tracks.forEach(function(t){t.enabled=false;});updateLiveVisualState();broadcastLiveState("paused");}
+    else{liveVideoOff=false;tracks.forEach(function(t){t.enabled=true;});updateLiveVisualState();broadcastLiveState("live");}
+  };
+
   var chat=$("liveHostChat");if(chat)overlay.querySelector(".liveStudioSide").appendChild(chat);
   return overlay;
 }
@@ -1268,6 +1283,13 @@ function closeLiveStudio(){
   document.body.classList.remove("liveStudioOpen");
   window.__novaLiveStudio=null;
 }
+
+function endLiveOnPageExit(){
+  var live=window.__novaLive;if(!live||!live.room)return;
+  try{var blob=new Blob([JSON.stringify({room:live.room})],{type:"application/json"});if(navigator.sendBeacon)navigator.sendBeacon("/api/live/end",blob);}catch(e){}
+}
+window.addEventListener("pagehide",endLiveOnPageExit);
+window.addEventListener("beforeunload",endLiveOnPageExit);
 
 async function startLive(){
   var msg=$("liveMsg"),title=$("liveTitle").value.trim()||"NOVA HUB ライブ";
