@@ -1176,24 +1176,73 @@ async function replaceLiveStream(stream,mode){
   try{
     var oldStream=live.stream,newVideo=stream.getVideoTracks()[0];
     if(!newVideo)throw new Error("映像を取得できませんでした");
-    for(var pid in live.peers){var pc=live.peers[pid];if(!pc)continue;var videoSender=pc.getSenders().find(function(x){return x.track&&x.track.kind==="video";});if(videoSender)await videoSender.replaceTrack(newVideo);var newAudio=stream.getAudioTracks()[0];var audioSender=pc.getSenders().find(function(x){return x.track&&x.track.kind==="audio";});if(audioSender&&newAudio)await audioSender.replaceTrack(newAudio);}
-    if(!stream.getAudioTracks().length&&oldStream.getAudioTracks().length){stream.addTrack(oldStream.getAudioTracks()[0]);}
-    if(oldStream)oldStream.getVideoTracks().forEach(function(t){try{t.stop()}catch(e){}});
-    if(stream.getAudioTracks().length&&stream.getAudioTracks()[0]!==oldStream.getAudioTracks()[0])oldStream.getAudioTracks().forEach(function(t){try{t.stop()}catch(e){}});
+
+    // 先に全視聴者のWebRTC senderを新しい映像へ差し替える。
+    for(var pid in live.peers){
+      var pc=live.peers[pid];if(!pc)continue;
+      var senders=pc.getSenders?pc.getSenders():[];
+      var videoSender=senders.find(function(x){return x.track&&x.track.kind==="video";});
+      if(videoSender)await videoSender.replaceTrack(newVideo);
+      var newAudio=stream.getAudioTracks()[0];
+      var audioSender=senders.find(function(x){return x.track&&x.track.kind==="audio";});
+      if(audioSender&&newAudio)await audioSender.replaceTrack(newAudio);
+    }
+
+    // 音声トラックはカメラ/画面共有を切り替えても維持する。
+    if(!stream.getAudioTracks().length&&oldStream&&oldStream.getAudioTracks().length){
+      stream.addTrack(oldStream.getAudioTracks()[0]);
+    }
+
+    if(oldStream){
+      oldStream.getVideoTracks().forEach(function(t){try{t.stop();}catch(e){}});
+      oldStream.getAudioTracks().forEach(function(t){
+        if(!stream.getAudioTracks().includes(t)){try{t.stop();}catch(e){}}
+      });
+    }
+
     live.stream=stream;
-    var preview=$("livePreview");if(preview)preview.srcObject=stream;
-    var msg=$("liveMsg");if(msg)msg.textContent=mode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
-    if(mode==="screen")newVideo.onended=function(){if(window.__novaLive)switchLiveSource("camera");};
-  }finally{live.switching=false;}
+    live.captureMode=mode;
+    var preview=$("livePreview");
+    if(preview){
+      preview.srcObject=stream;
+      preview.muted=true;
+      preview.autoplay=true;
+      preview.playsInline=true;
+      if(preview.play)preview.play().catch(function(){});
+    }
+
+    var msg=$("liveMsg");
+    if(msg)msg.textContent=mode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
+
+    // 画面共有終了時だけカメラへ戻す。
+    if(mode==="screen"){
+      newVideo.onended=function(){
+        if(window.__novaLive&&!window.__novaLive.switching)switchLiveSource("camera");
+      };
+    }else{
+      newVideo.onended=null;
+    }
+  }finally{
+    live.switching=false;
+  }
 }
 async function switchLiveSource(mode){
-  var live=window.__novaLive;if(!live||live.switching)return;
+  var live=window.__novaLive;
+  if(!live||live.switching||!live.stream)return;
   try{
-    var select=$("liveCameraDevice"),deviceId=mode==="camera"?String(select&&select.value||""):"";
+    var select=$("liveCameraDevice");
+    var deviceId=mode==="camera"?String(select&&select.value||""):"";
     var stream=await getLiveStream(mode,deviceId);
-    if(mode==="camera"){var vt=stream.getVideoTracks()[0],settings=vt&&vt.getSettings?vt.getSettings():{};liveCameraDeviceId=settings.deviceId||deviceId||"";if(select&&liveCameraDeviceId)select.value=liveCameraDeviceId;}
+    if(mode==="camera"){
+      var vt=stream.getVideoTracks()[0],settings=vt&&vt.getSettings?vt.getSettings():{};
+      liveCameraDeviceId=settings.deviceId||deviceId||"";
+      if(select&&liveCameraDeviceId)select.value=liveCameraDeviceId;
+    }
     await replaceLiveStream(stream,mode);
-  }catch(e){var msg=$("liveMsg");if(msg)msg.textContent="切り替えられませんでした: "+e.message;}
+  }catch(e){
+    var msg=$("liveMsg");
+    if(msg)msg.textContent="切り替えられませんでした: "+(e&&e.message?e.message:"映像を取得できませんでした");
+  }
 }
 function openLiveStudio(title){
   if($("liveStudioScreen"))return;
