@@ -1516,7 +1516,14 @@ async function openLiveViewer(p){
       if(status)status.textContent="⚠️ コメントサーバーに接続中です…";
       return;
     }
-    ws.send(JSON.stringify({type:"chat",user:me.username,text:t}));
+    ws.send(JSON.stringify({type:"chat",user:me.username,avatarUrl:me.avatarUrl||"",text:t}));
+    var chatList=$("liveChatList");
+    if(chatList){
+      var avatar=me.avatarUrl?String(me.avatarUrl):"";
+      chatList.insertAdjacentHTML("beforeend",'<div class="liveChatMessage liveChatUserMessage">'+(avatar?'<img class="liveChatAvatar" src="'+esc(avatar)+'" alt="">':'<div class="liveChatAvatarFallback">👤</div>')+'<div><b>'+esc(me.username||"user")+'</b><p>'+esc(t)+'</p></div></div>');
+      chatList.scrollTop=chatList.scrollHeight;
+      var count=$("liveChatCount");if(count)count.textContent=String(chatList.children.length);
+    }
     i.value="";
   }
   if(liveChatSend)liveChatSend.onclick=sendLiveViewerChat;
