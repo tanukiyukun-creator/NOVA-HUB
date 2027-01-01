@@ -1383,3 +1383,30 @@ body.liveStudioOpen{overflow:hidden}
     margin-top:10px;
   }
 }
+
+
+/* Fix live host chat: header, messages and input must stack vertically */
+.liveStudioSide #liveHostChat{
+  display:flex!important;
+  flex-direction:column!important;
+  width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box;
+  overflow:hidden!important;
+}
+.liveStudioSide #liveHostChat .liveChatHead{
+  width:100%;
+  flex:0 0 auto;
+  box-sizing:border-box;
+}
+.liveStudioSide #liveHostChat #liveHostChatList{
+  width:100%;
+  flex:1 1 auto;
+  min-height:0;
+  box-sizing:border-box;
+}
+.liveStudioSide #liveHostChat .liveChatForm{
+  width:100%;
+  flex:0 0 auto;
+  box-sizing:border-box;
+}
