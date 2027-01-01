@@ -1348,11 +1348,37 @@ server.on("upgrade",(req,socket,head)=>{
   if(!m)return socket.destroy();
   liveWss.handleUpgrade(req,socket,head,ws=>{ws.room=m[1];ws.id=id();ws.role="viewer";liveWss.emit("connection",ws,req);});
 });
+const liveChatHistory=new Map();
 liveWss.on("connection",(ws)=>{
   const room=ws.room;
   if(!liveRooms.has(room))liveRooms.set(room,new Set());
+  if(!liveChatHistory.has(room))liveChatHistory.set(room,[]);
   const peers=liveRooms.get(room);peers.add(ws);
-  ws.on("message",raw=>{let msg;try{msg=JSON.parse(raw.toString())}catch{return}if(msg.type==="host")ws.role="host";for(const peer of peers){if(peer===ws||peer.readyState!==WebSocket.OPEN)continue;if(msg.to&&msg.to!==peer.id)continue;peer.send(JSON.stringify({...msg,from:ws.id}));}});
+
+  const history=liveChatHistory.get(room)||[];
+  if(history.length&&ws.readyState===WebSocket.OPEN){
+    ws.send(JSON.stringify({type:"chatHistory",messages:history}));
+  }
+
+  ws.on("message",raw=>{
+    let msg;try{msg=JSON.parse(raw.toString())}catch{return}
+    if(msg.type==="host")ws.role="host";
+    if(msg.type==="chat"){
+      const history=liveChatHistory.get(room)||[];
+      history.push({
+        user:String(msg.user||"user").slice(0,100),
+        avatarUrl:String(msg.avatarUrl||"").slice(0,500),
+        text:String(msg.text||"").slice(0,200)
+      });
+      if(history.length>200)history.splice(0,history.length-200);
+      liveChatHistory.set(room,history);
+    }
+    for(const peer of peers){
+      if(peer===ws||peer.readyState!==WebSocket.OPEN)continue;
+      if(msg.to&&msg.to!==peer.id)continue;
+      peer.send(JSON.stringify({...msg,from:ws.id}));
+    }
+  });
   ws.on("close",async()=>{
     peers.delete(ws);
     if(ws.role==="host"){
@@ -1360,7 +1386,10 @@ liveWss.on("connection",(ws)=>{
         if(useDB)await pool.query("DELETE FROM posts WHERE live_room=$1 AND author_id=(SELECT author_id FROM posts WHERE live_room=$1 LIMIT 1)",[room]);
       }catch(e){console.error("live host cleanup error:",e);}
     }
-    if(!peers.size)liveRooms.delete(room);
+    if(!peers.size){
+      liveRooms.delete(room);
+      liveChatHistory.delete(room);
+    }
   });
 });
 async function cleanupStaleLivePosts(){
