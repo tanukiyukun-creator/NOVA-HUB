@@ -1158,7 +1158,7 @@ async function loadLiveCameraDevices(){
 }
 function appendLiveHostChat(user,text){
   var list=$("liveHostChatList");if(!list)return;
-  list.insertAdjacentHTML("beforeend","<div class="liveChatMessage"><b>@"+esc(user||"user")+"</b><p>"+esc(text||"")+"</p></div>");
+  list.insertAdjacentHTML("beforeend",'<div class="liveChatMessage"><b>@'+esc(user||"user")+'</b><p>'+esc(text||"")+'</p></div>');
   var count=$("liveHostChatCount");if(count)count.textContent=String(list.children.length);
   list.scrollTop=list.scrollHeight;
 }
