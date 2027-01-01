@@ -1494,9 +1494,34 @@ async function openLiveViewer(p){
       var chatList=$("liveChatList");if(chatList){chatList.insertAdjacentHTML("beforeend",'<div class="liveChatMessage"><b>@'+esc(m.user||"user")+'</b><p>'+esc(m.text||"")+'</p></div>');chatList.scrollTop=chatList.scrollHeight;var count=$("liveChatCount");if(count)count.textContent=String(chatList.children.length);}
     }
   };
-  ws.onerror=function(){status.textContent="⚠️ ライブ通信に接続できませんでした";};
-  $("liveChatSend").onclick=function(){var i=$("liveChatInput");if(!i||!i.value.trim()||!me)return;ws.send(JSON.stringify({type:"chat",user:me.username,text:i.value.trim() }));i.value="";};
-  $("liveChatInput").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("liveChatSend").click();}});
+  ws.onerror=function(){status.textContent="⚠️ ライブ通信に接続できませんでした";updateLiveChatInputState();};
+  ws.onclose=function(){status.textContent="⚫ 配信が終了しました";updateLiveChatInputState();};
+  var liveChatInput=$("liveChatInput"),liveChatSend=$("liveChatSend");
+  function updateLiveChatInputState(){
+    var connected=ws.readyState===WebSocket.OPEN;
+    if(liveChatInput){
+      liveChatInput.disabled=!me||!connected;
+      liveChatInput.placeholder=!me?"ログインするとコメントできます":(connected?"コメントを入力":"接続中…");
+    }
+    if(liveChatSend)liveChatSend.disabled=!me||!connected;
+  }
+  function sendLiveViewerChat(){
+    var i=$("liveChatInput");
+    if(!i||!me)return;
+    var t=i.value.trim().slice(0,200);
+    if(!t)return;
+    if(ws.readyState!==WebSocket.OPEN){
+      if(status)status.textContent="⚠️ コメントサーバーに接続中です…";
+      return;
+    }
+    ws.send(JSON.stringify({type:"chat",user:me.username,text:t}));
+    i.value="";
+  }
+  if(liveChatSend)liveChatSend.onclick=sendLiveViewerChat;
+  if(liveChatInput)liveChatInput.addEventListener("keydown",function(e){
+    if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendLiveViewerChat();}
+  });
+  updateLiveChatInputState();
   try{await api("/api/posts/"+encodeURIComponent(p.id)+"/view");await api("/api/posts/"+encodeURIComponent(p.id)+"/history",{method:"POST"});}catch(e){}
   $("viewerBack").onclick=function(){try{ws.close();if(pc)pc.close();}catch(e){}closeWork();};
 }
