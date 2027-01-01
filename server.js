@@ -1363,4 +1363,16 @@ liveWss.on("connection",(ws)=>{
     if(!peers.size)liveRooms.delete(room);
   });
 });
-initDB().then(()=>server.listen(PORT,()=>console.log("NOVA HUB listening on "+PORT))).catch(err=>{console.error(err);process.exit(1)});
+async function cleanupStaleLivePosts(){
+  if(!useDB)return;
+  try{
+    // ライブ作品は配信中だけ一時的に作るもの。
+    // Render再起動などでWebSocketが消えた場合にDBへ残らないよう、起動時に残存分を整理する。
+    const r=await pool.query("DELETE FROM posts WHERE live_room IS NOT NULL AND live_room <> ''");
+    if(r.rowCount)console.log("Cleaned up stale live posts:",r.rowCount);
+  }catch(e){console.error("stale live cleanup error:",e);}
+}
+initDB().then(async()=>{
+  await cleanupStaleLivePosts();
+  server.listen(PORT,()=>console.log("NOVA HUB listening on "+PORT));
+}).catch(err=>{console.error(err);process.exit(1)});
