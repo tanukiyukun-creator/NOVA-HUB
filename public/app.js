@@ -1280,6 +1280,29 @@ function openLiveStudio(title){
   }
   var controls=overlay.querySelector(".liveStudioControls");
   ["liveMsg","liveCameraMode","liveScreenMode","liveDeviceRow","liveStart"].forEach(function(id){var el=$(id);if(el)controls.appendChild(el);});
+  // 配信中は「カメラ」「画面共有」を押した瞬間に映像ソースを切り替える。
+  // 配信前は従来どおり、次回の配信方法を選択するだけにする。
+  var cameraModeButton=$("liveCameraMode"),screenModeButton=$("liveScreenMode"),cameraDevice=$("liveCameraDevice"),refreshDevices=$("liveRefreshDevices");
+  if(cameraModeButton)cameraModeButton.onclick=function(){
+    liveCaptureMode="camera";
+    cameraModeButton.classList.add("active");screenModeButton&&screenModeButton.classList.remove("active");
+    $("liveDeviceRow")&&$("liveDeviceRow").classList.remove("hidden");
+    if(window.__novaLive&&window.__novaLive.stream)switchLiveSource("camera");
+  };
+  if(screenModeButton)screenModeButton.onclick=function(){
+    liveCaptureMode="screen";
+    screenModeButton.classList.add("active");cameraModeButton&&cameraModeButton.classList.remove("active");
+    $("liveDeviceRow")&&$("liveDeviceRow").classList.add("hidden");
+    if(window.__novaLive&&window.__novaLive.stream)switchLiveSource("screen");
+  };
+  if(cameraDevice)cameraDevice.onchange=function(){
+    liveCameraDeviceId=cameraDevice.value||"";
+    if(window.__novaLive&&window.__novaLive.stream)switchLiveSource("camera");
+  };
+  if(refreshDevices)refreshDevices.onclick=function(){
+    loadLiveCameraDevices();
+    if(window.__novaLive&&window.__novaLive.stream&&liveCaptureMode==="camera")setTimeout(function(){switchLiveSource("camera");},100);
+  };
   var liveButtons=document.createElement("div");
   liveButtons.className="liveStudioQuickControls";
   liveButtons.innerHTML="<button type=\"button\" id=\"liveVideoToggle\" class=\"ghost\">📹 画面OFF</button><button type=\"button\" id=\"liveAudioToggle\" class=\"ghost\">🎙️ ボイスOFF</button>";
