@@ -1199,6 +1199,8 @@ async function getLiveStream(mode,deviceId){
     if(!screen.getAudioTracks().length)camera.getAudioTracks().forEach(function(t){mixed.addTrack(t);});
     mixed._novaSources=[screen,camera];
     mixed._novaCleanup=function(){screenVideo.pause();cameraVideo.pause();screen.getTracks().forEach(function(t){try{t.stop();}catch(e){}});camera.getTracks().forEach(function(t){try{t.stop();}catch(e){}});};
+    var screenVideoTrack=screen.getVideoTracks()[0];
+    if(screenVideoTrack)screenVideoTrack.onended=function(){if(window.__novaLive&&!window.__novaLive.switching)switchLiveSource("camera");};
     return mixed;
   }
   if(!navigator.mediaDevices.getUserMedia)throw new Error("このブラウザではカメラに対応していません");
@@ -1432,7 +1434,7 @@ async function startLive(){
     preview.autoplay=true;
     if(preview.play)preview.play().catch(function(){});
     preview.classList.remove("hidden");
-    msg.textContent=liveCaptureMode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
+    msg.textContent=liveCaptureMode==="screen"?"🔴 配信中（画面共有）":liveCaptureMode==="both"?"🔴 配信中（画面共有＋カメラ）":"🔴 配信中（カメラ）";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room)),peers={};
     var iceConfig=await api("/api/live/config"),iceServers=Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length?iceConfig.iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun.cloudflare.com:3478"}];
     ws.onopen=function(){ws.send(JSON.stringify({type:"host"}));};
@@ -1459,7 +1461,7 @@ async function startLive(){
     $("liveStart").textContent="⏹ 配信を終了";
     $("liveStart").onclick=async function(){
       var live=window.__novaLive;if(!live)return;$("liveStart").disabled=true;
-      for(var k in peers)try{peers[k].close()}catch(e){} live.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});try{ws.close()}catch(e){}
+      for(var k in peers)try{peers[k].close()}catch(e){} if(live.stream._novaCleanup)try{live.stream._novaCleanup();}catch(e){} live.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});try{ws.close()}catch(e){}
       try{await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});}catch(e){}
       try{await api("/api/posts/"+encodeURIComponent(d.postId),{method:"DELETE"});}catch(e){}
       window.__novaLive=null;
@@ -1467,7 +1469,7 @@ async function startLive(){
       if(preview){preview.pause();preview.srcObject=null;preview.classList.add("hidden");}
       if(ended){var icon=me&&me.avatarUrl?'<img src="/api/profile/'+encodeURIComponent(me.username)+'/avatar" alt="プレイヤーアイコン">':'<div class="liveEndedIcon">👤</div>';ended.innerHTML=icon+"<b>配信を終了しました</b><small>配信者のアイコンを表示しています。</small>";ended.classList.remove("hidden");}
       msg.textContent="配信は終了しました。";closeLiveStudio();$("liveStart").textContent="🔴 配信を開始";$("liveStart").disabled=false;$("liveStart").onclick=startLive;
-      $("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");liveCaptureMode="camera";$("liveDeviceRow").classList.remove("hidden");
+      $("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");$("liveBothMode")&&$("liveBothMode").classList.remove("active");liveCaptureMode="camera";$("liveDeviceRow").classList.remove("hidden");
     };
   }catch(e){msg.textContent="ライブを開始できませんでした: "+e.message;}
 }
