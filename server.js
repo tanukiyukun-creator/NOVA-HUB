@@ -711,8 +711,17 @@ app.post("/api/live/start",login,memoryUpload.single("thumbnail"),async(req,res)
   res.json({room,postId,thumbnailUrl});
 });
 app.post("/api/live/end",login,async(req,res)=>{
+  const room=String(req.body.room||"");
+  if(room){
+    const peers=liveRooms.get(room);
+    if(peers){
+      const payload=JSON.stringify({type:"liveEnded"});
+      for(const peer of peers){if(peer.readyState===WebSocket.OPEN)peer.send(payload);}
+    }
+    liveMeta.delete(room);
+  }
   if(!useDB)return res.json({ok:true});
-  await pool.query("DELETE FROM posts WHERE live_room=$1 AND author_id=$2",[req.body.room,req.session.uid]);res.json({ok:true});
+  await pool.query("DELETE FROM posts WHERE live_room=$1 AND author_id=$2",[room,req.session.uid]);res.json({ok:true});
 });
 app.get("/api/live",login,async(req,res)=>{if(!useDB)return res.json({lives:[]});const active=[];for(const [room,peers] of liveRooms.entries()){let host=false;for(const ws of peers){if(ws.role==="host"&&ws.readyState===WebSocket.OPEN){host=true;break;}}if(!host)continue;const r=await pool.query("SELECT p.id,p.title,p.author,p.live_room AS \"room\",p.description,p.thumbnail_url AS \"thumbnailUrl\",p.views_count AS \"viewsCount\",pr.avatar_url AS \"avatarUrl\" FROM posts p LEFT JOIN profiles pr ON pr.user_id=p.author_id WHERE p.live_room=$1 LIMIT 1",[room]);if(r.rowCount){const x=r.rows[0];x.avatarUrl=x.avatarUrl?"/api/profile/"+encodeURIComponent(x.author)+"/avatar":null;x.thumbnailUrl=x.thumbnailUrl?"/api/posts/"+encodeURIComponent(x.id)+"/thumbnail":null;active.push({...x,viewers:Math.max(0,peers.size-1)});}}res.json({lives:active});});
 app.get("/api/live/:room",login,async(req,res)=>{
@@ -1349,6 +1358,7 @@ server.on("upgrade",(req,socket,head)=>{
   liveWss.handleUpgrade(req,socket,head,ws=>{ws.room=m[1];ws.id=id();ws.role="viewer";liveWss.emit("connection",ws,req);});
 });
 const liveChatHistory=new Map();
+const liveMeta=new Map();
 function broadcastLiveViewerCount(room){
   const peers=liveRooms.get(room);
   if(!peers)return;
@@ -1365,6 +1375,8 @@ liveWss.on("connection",(ws)=>{
   const room=ws.room;
   if(!liveRooms.has(room))liveRooms.set(room,new Set());
   if(!liveChatHistory.has(room))liveChatHistory.set(room,[]);
+  if(!liveMeta.has(room))liveMeta.set(room,{commentsEnabled:true,bannedUsers:new Set(),hostUserId:""});
+  const meta=liveMeta.get(room);
   const peers=liveRooms.get(room);peers.add(ws);
   broadcastLiveViewerCount(room);
 
@@ -1372,22 +1384,62 @@ liveWss.on("connection",(ws)=>{
   if(history.length&&ws.readyState===WebSocket.OPEN){
     ws.send(JSON.stringify({type:"chatHistory",messages:history}));
   }
+  if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"commentsState",enabled:meta.commentsEnabled}));
 
   ws.on("message",raw=>{
     let msg;try{msg=JSON.parse(raw.toString())}catch{return}
+    const userKey=String(msg.userId||msg.user||"").trim().toLowerCase();
     if(msg.type==="host"){
       ws.role="host";
+      meta.hostUserId=String(msg.userId||"");
       broadcastLiveViewerCount(room);
     }
-    if(msg.type==="chat"){
+    if(msg.type==="commentToggle"&&ws.role==="host"){
+      meta.commentsEnabled=msg.enabled!==false;
+      for(const peer of peers){if(peer.readyState===WebSocket.OPEN)peer.send(JSON.stringify({type:"commentsState",enabled:meta.commentsEnabled}));}
+    }
+    if(msg.type==="commentDelete"&&ws.role==="host"){
+      const cid=String(msg.id||"");
       const history=liveChatHistory.get(room)||[];
-      history.push({
+      const next=history.filter(x=>String(x.id)!==cid);
+      liveChatHistory.set(room,next);
+      for(const peer of peers){if(peer.readyState===WebSocket.OPEN)peer.send(JSON.stringify({type:"commentDelete",id:cid}));}
+    }
+    if(msg.type==="commentBan"&&ws.role==="host"){
+      const target=String(msg.userId||msg.user||"").trim().toLowerCase();
+      if(target)meta.bannedUsers.add(target);
+      for(const peer of peers){if(peer.readyState===WebSocket.OPEN)peer.send(JSON.stringify({type:"commentBan",userId:target}));}
+    }
+    if(msg.type==="commentUnban"&&ws.role==="host"){
+      const target=String(msg.userId||msg.user||"").trim().toLowerCase();
+      if(target)meta.bannedUsers.delete(target);
+    }
+    if(msg.type==="chat"){
+      if(!meta.commentsEnabled){
+        if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"chatError",reason:"commentsOff"}));
+        return;
+      }
+      if(meta.bannedUsers.has(userKey)){
+        if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"chatError",reason:"banned"}));
+        return;
+      }
+      const history=liveChatHistory.get(room)||[];
+      const item={
+        id:id(),
         user:String(msg.user||"user").slice(0,100),
+        userId:String(msg.userId||"").slice(0,100),
         avatarUrl:String(msg.avatarUrl||"").slice(0,500),
         text:String(msg.text||"").slice(0,200)
-      });
+      };
+      history.push(item);
       if(history.length>200)history.splice(0,history.length-200);
       liveChatHistory.set(room,history);
+      for(const peer of peers){
+        if(peer===ws||peer.readyState!==WebSocket.OPEN)continue;
+        if(msg.to&&msg.to!==peer.id)continue;
+        peer.send(JSON.stringify({...msg,id:item.id,userId:item.userId,from:ws.id}));
+      }
+      return;
     }
     for(const peer of peers){
       if(peer===ws||peer.readyState!==WebSocket.OPEN)continue;
@@ -1399,12 +1451,15 @@ liveWss.on("connection",(ws)=>{
     peers.delete(ws);
     if(ws.role==="host"){
       try{
+        const payload=JSON.stringify({type:"liveEnded"});
+        for(const peer of peers){if(peer.readyState===WebSocket.OPEN)peer.send(payload);}
         if(useDB)await pool.query("DELETE FROM posts WHERE live_room=$1 AND author_id=(SELECT author_id FROM posts WHERE live_room=$1 LIMIT 1)",[room]);
       }catch(e){console.error("live host cleanup error:",e);}
     }
     if(!peers.size){
       liveRooms.delete(room);
       liveChatHistory.delete(room);
+      liveMeta.delete(room);
     }else{
       broadcastLiveViewerCount(room);
     }
