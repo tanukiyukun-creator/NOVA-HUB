@@ -1285,7 +1285,7 @@ function openLiveStudio(title){
   if($("liveStudioScreen"))return;
   var overlay=document.createElement("div");
   overlay.id="liveStudioScreen";overlay.className="liveStudioScreen";
-  overlay.innerHTML='<div class="liveStudioHeader"><strong>🔴 '+esc(title)+'</strong><span>ライブ配信中</span></div><div class="liveStudioMain"><div class="liveStudioVideoArea"></div><div class="liveStudioSide"><div class="liveStudioControls"></div></div></div>';
+  overlay.innerHTML='<div class="liveStudioHeader"><strong>🔴 '+esc(title)+'</strong><span>ライブ配信中</span><span id="liveHostViewerCount" style="margin-left:auto;font-weight:700;white-space:nowrap;">👥 0</span></div><div class="liveStudioMain"><div class="liveStudioVideoArea"></div><div class="liveStudioSide"><div class="liveStudioControls"></div></div></div>';
   document.body.appendChild(overlay);
   document.body.classList.add("liveStudioOpen");
   var ids=["livePreview","liveMsg","liveCameraMode","liveScreenMode","liveBothMode","liveDeviceRow","liveStart","liveHostChat"];
@@ -1446,7 +1446,11 @@ async function startLive(){
         var pc=peers[m.from];
         if(pc.remoteDescription)pc.addIceCandidate(m.candidate).catch(function(){});
         else(pc._pendingIce||(pc._pendingIce=[])).push(m.candidate);
-      }else if(m.type==="chatHistory"){
+      }else if(m.type==="viewerCount"){
+      var viewerCount=Number(m.count||0);
+      var hostCount=$("liveHostViewerCount");if(hostCount)hostCount.textContent="👥 "+viewerCount;
+      var viewerCountEl=$("liveViewerCount");if(viewerCountEl)viewerCountEl.textContent="👥 "+viewerCount;
+    }else if(m.type==="chatHistory"){
         if(Array.isArray(m.messages))m.messages.forEach(function(x){appendLiveHostChat({name:x.user,avatarUrl:x.avatarUrl},x.text);});
       }else if(m.type==="chat")appendLiveHostChat({name:m.user,avatarUrl:m.avatarUrl},m.text);
     };
@@ -1475,7 +1479,7 @@ async function startLive(){
 }
 async function openLiveViewer(p){
   var modal=$("viewerModal"),body=$("viewerBody");
-  body.innerHTML='<div class="liveViewer"><div class="liveViewerVideo"><video id="liveRemote" autoplay playsinline controls poster="'+esc(p.thumbnailUrl||p.avatarUrl||"")+'"></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div></div><div class="liveChat"><div class="liveChatHead"><div><b>💬 ライブコメント</b><small>配信中のコメント</small></div><span id="liveChatCount">0</span></div><div id="liveChatList" class="liveChatList"></div><div class="liveChatForm"><input id="liveChatInput" maxlength="200" placeholder="コメントを入力"><button id="liveChatSend">送信</button></div></div></div>';
+  body.innerHTML='<div class="liveViewer"><div class="liveViewerVideo"><video id="liveRemote" autoplay playsinline controls poster="'+esc(p.thumbnailUrl||p.avatarUrl||"")+'"></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div><div id="liveViewerCount" style="position:absolute;top:12px;right:12px;z-index:8;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.68);color:#fff;font-weight:700;white-space:nowrap;">👥 0</div></div><div class="liveChat"><div class="liveChatHead"><div><b>💬 ライブコメント</b><small>配信中のコメント</small></div><span id="liveChatCount">0</span></div><div id="liveChatList" class="liveChatList"></div><div class="liveChatForm"><input id="liveChatInput" maxlength="200" placeholder="コメントを入力"><button id="liveChatSend">送信</button></div></div></div>';
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
   var remote=$("liveRemote"),status=$("liveConnectionStatus");
   var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(p.liveRoom));
@@ -1536,6 +1540,10 @@ async function openLiveViewer(p){
     }else if(m.type==="ice"){
       if(pc&&remoteDescriptionSet)pc.addIceCandidate(m.candidate).catch(function(){});
       else pendingIce.push(m.candidate);
+    }else if(m.type==="viewerCount"){
+      var viewerCount=Number(m.count||0);
+      var viewerCountEl=$("liveViewerCount");if(viewerCountEl)viewerCountEl.textContent="👥 "+viewerCount;
+      var hostCount=$("liveHostViewerCount");if(hostCount)hostCount.textContent="👥 "+viewerCount;
     }else if(m.type==="liveState"){
       var ov=remote.parentElement&&remote.parentElement.querySelector(".liveProfileOverlay");
       if(m.state==="paused"||m.state==="video_off"){if(!ov){ov=document.createElement("div");ov.className="liveProfileOverlay";ov.style.cssText="position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#080b12;";var avatar=p.avatarUrl?String(p.avatarUrl):"";ov.innerHTML=avatar?"<img src=\""+esc(avatar)+"\" alt=\"プレイヤーアイコン\">":"<div class=\"liveProfileFallback\">👤</div>";remote.parentElement.appendChild(ov);}}else if(ov){ov.remove();}
