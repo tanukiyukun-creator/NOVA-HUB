@@ -1125,10 +1125,11 @@ async function featureOpen(kind){
     if(kind==="live"){
       feature("ライブ配信",'<div class="liveBrowse"><div class="liveBrowseHead"><div class="eyebrow">LIVE</div><h3>🔴 配信中のライブ</h3><p class="muted">現在配信中のライブを選択して視聴できます。</p></div><div id="activeLives">読み込み中…</div></div>');
     }else{
-      feature("ライブ配信を始める",'<div class="liveSetup"><div class="eyebrow">GO LIVE</div><h3>ライブ配信を設定</h3><p class="muted">YouTubeのライブ配信のように、配信前にタイトル・説明・サムネイル・配信方法を設定します。</p><label>配信タイトル<input id="liveTitle" maxlength="120" placeholder="配信タイトル"></label><label>説明<textarea id="liveDesc" maxlength="2000" placeholder="配信について"></textarea></label><label class="liveThumbPicker"><span>🖼️ 配信サムネイル（任意）</span><input id="liveThumbnail" type="file" accept="image/*"><small>設定しない場合はプレイヤーのアイコンがサムネイルになります。</small></label><div class="liveSetupBlock"><strong>配信方法</strong><p class="muted">カメラまたは画面共有を選択できます。配信開始後も切り替えられます。</p><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button></div><div id="liveDeviceRow" class="liveDeviceRow"><label>カメラ<select id="liveCameraDevice"><option value="">自動選択</option></select></label><button id="liveRefreshDevices" type="button" class="ghost">🔄 カメラ更新</button></div></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p></div>');
+      feature("ライブ配信を始める",'<div class="liveSetup"><div class="eyebrow">GO LIVE</div><h3>ライブ配信を設定</h3><p class="muted">YouTubeのライブ配信のように、配信前にタイトル・説明・サムネイル・配信方法を設定します。</p><label>配信タイトル<input id="liveTitle" maxlength="120" placeholder="配信タイトル"></label><label>説明<textarea id="liveDesc" maxlength="2000" placeholder="配信について"></textarea></label><label class="liveThumbPicker"><span>🖼️ 配信サムネイル（任意）</span><input id="liveThumbnail" type="file" accept="image/*"><small>設定しない場合はプレイヤーのアイコンがサムネイルになります。</small></label><div class="liveSetupBlock"><strong>配信方法</strong><p class="muted">カメラまたは画面共有を選択できます。配信開始後も切り替えられます。</p><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button><button id="liveBothMode" type="button" class="liveMode">🖥️＋📷 両方</button></div><div id="liveDeviceRow" class="liveDeviceRow"><label>カメラ<select id="liveCameraDevice"><option value="">自動選択</option></select></label><button id="liveRefreshDevices" type="button" class="ghost">🔄 カメラ更新</button></div></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p></div>');
       $("liveStart").onclick=startLive;
-      $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");};
-      $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveDeviceRow").classList.add("hidden");};
+      $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");$("liveBothMode")&&$("liveBothMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");};
+      $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveBothMode")&&$("liveBothMode").classList.remove("active");$("liveDeviceRow").classList.add("hidden");};
+      $("liveBothMode").onclick=function(){liveCaptureMode="both";$("liveBothMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveScreenMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");};
       $("liveRefreshDevices").onclick=loadLiveCameraDevices;
       $("liveCameraDevice").onchange=function(){liveCameraDeviceId=$("liveCameraDevice").value||"";};
       loadLiveCameraDevices();
@@ -1170,11 +1171,37 @@ function sendLiveHostChat(){
   live.ws.send(JSON.stringify({type:"chat",user:u,avatarUrl:me&&me.avatarUrl?me.avatarUrl:"",text:t}));appendLiveHostChat({name:u,avatarUrl:me&&me.avatarUrl?me.avatarUrl:""},t);i.value="";
 }
 async function getLiveStream(mode,deviceId){
+  if(!navigator.mediaDevices)throw new Error("このブラウザではカメラ・画面共有に対応していません");
   if(mode==="screen"){
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)throw new Error("このブラウザでは画面共有に対応していません");
+    if(!navigator.mediaDevices.getDisplayMedia)throw new Error("このブラウザでは画面共有に対応していません");
     return navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
   }
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("このブラウザではカメラに対応していません");
+  if(mode==="both"){
+    if(!navigator.mediaDevices.getDisplayMedia||!navigator.mediaDevices.getUserMedia)throw new Error("このブラウザではカメラと画面共有に対応していません");
+    var screen=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+    var camera=await navigator.mediaDevices.getUserMedia({video:deviceId?{deviceId:{exact:deviceId}}:true,audio:true});
+    var canvas=document.createElement("canvas"),ctx=canvas.getContext("2d"),screenVideo=document.createElement("video"),cameraVideo=document.createElement("video");
+    screenVideo.srcObject=screen;cameraVideo.srcObject=camera;screenVideo.muted=true;cameraVideo.muted=true;screenVideo.playsInline=true;cameraVideo.playsInline=true;
+    await Promise.all([screenVideo.play().catch(function(){}),cameraVideo.play().catch(function(){})]);
+    function draw(){
+      if(!screenVideo.videoWidth||!screenVideo.videoHeight){requestAnimationFrame(draw);return;}
+      canvas.width=screenVideo.videoWidth;canvas.height=screenVideo.videoHeight;
+      ctx.drawImage(screenVideo,0,0,canvas.width,canvas.height);
+      var cw=Math.max(180,Math.round(canvas.width*0.22)),ch=Math.round(cw*(cameraVideo.videoHeight||9)/(cameraVideo.videoWidth||16));
+      var margin=Math.max(16,Math.round(canvas.width*0.025)),x=canvas.width-cw-margin,y=canvas.height-ch-margin;
+      ctx.save();ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,cw,ch,Math.max(10,cw*0.06)):ctx.rect(x,y,cw,ch);ctx.clip();
+      ctx.drawImage(cameraVideo,x,y,cw,ch);ctx.restore();
+      requestAnimationFrame(draw);
+    }
+    draw();
+    var mixed=canvas.captureStream(30);
+    screen.getAudioTracks().forEach(function(t){mixed.addTrack(t);});
+    if(!screen.getAudioTracks().length)camera.getAudioTracks().forEach(function(t){mixed.addTrack(t);});
+    mixed._novaSources=[screen,camera];
+    mixed._novaCleanup=function(){screenVideo.pause();cameraVideo.pause();screen.getTracks().forEach(function(t){try{t.stop();}catch(e){}});camera.getTracks().forEach(function(t){try{t.stop();}catch(e){}});};
+    return mixed;
+  }
+  if(!navigator.mediaDevices.getUserMedia)throw new Error("このブラウザではカメラに対応していません");
   return navigator.mediaDevices.getUserMedia({video:deviceId?{deviceId:{exact:deviceId}}:true,audio:true});
 }
 async function replaceLiveStream(stream,mode){
@@ -1205,6 +1232,7 @@ async function replaceLiveStream(stream,mode){
       oldStream.getAudioTracks().forEach(function(t){
         if(!stream.getAudioTracks().includes(t)){try{t.stop();}catch(e){}}
       });
+      if(oldStream._novaCleanup)try{oldStream._novaCleanup();}catch(e){}
     }
 
     live.stream=stream;
@@ -1219,7 +1247,7 @@ async function replaceLiveStream(stream,mode){
     }
 
     var msg=$("liveMsg");
-    if(msg)msg.textContent=mode==="screen"?"🔴 配信中（画面共有）":"🔴 配信中（カメラ）";
+    if(msg)msg.textContent=mode==="screen"?"🔴 配信中（画面共有）":mode==="both"?"🔴 配信中（画面共有＋カメラ）":"🔴 配信中（カメラ）";
 
     // 画面共有終了時だけカメラへ戻す。
     if(mode==="screen"){
@@ -1238,9 +1266,9 @@ async function switchLiveSource(mode){
   if(!live||live.switching||!live.stream)return;
   try{
     var select=$("liveCameraDevice");
-    var deviceId=mode==="camera"?String(select&&select.value||""):"";
+    var deviceId=(mode==="camera"||mode==="both")?String(select&&select.value||""):"";
     var stream=await getLiveStream(mode,deviceId);
-    if(mode==="camera"){
+    if(mode==="camera"||mode==="both"){
       var vt=stream.getVideoTracks()[0],settings=vt&&vt.getSettings?vt.getSettings():{};
       liveCameraDeviceId=settings.deviceId||deviceId||"";
       if(select&&liveCameraDeviceId)select.value=liveCameraDeviceId;
@@ -1258,7 +1286,7 @@ function openLiveStudio(title){
   overlay.innerHTML='<div class="liveStudioHeader"><strong>🔴 '+esc(title)+'</strong><span>ライブ配信中</span></div><div class="liveStudioMain"><div class="liveStudioVideoArea"></div><div class="liveStudioSide"><div class="liveStudioControls"></div></div></div>';
   document.body.appendChild(overlay);
   document.body.classList.add("liveStudioOpen");
-  var ids=["livePreview","liveMsg","liveCameraMode","liveScreenMode","liveDeviceRow","liveStart","liveHostChat"];
+  var ids=["livePreview","liveMsg","liveCameraMode","liveScreenMode","liveBothMode","liveDeviceRow","liveStart","liveHostChat"];
   window.__novaLiveStudio={nodes:{},parents:{},next:{}};
   ids.forEach(function(id){
     var el=$(id);if(!el)return;
@@ -1283,7 +1311,7 @@ function openLiveStudio(title){
   ["liveMsg","liveCameraMode","liveScreenMode","liveDeviceRow","liveStart"].forEach(function(id){var el=$(id);if(el)controls.appendChild(el);});
   // 配信中は「カメラ」「画面共有」を押した瞬間に映像ソースを切り替える。
   // 配信前は従来どおり、次回の配信方法を選択するだけにする。
-  var cameraModeButton=$("liveCameraMode"),screenModeButton=$("liveScreenMode"),cameraDevice=$("liveCameraDevice"),refreshDevices=$("liveRefreshDevices");
+  var cameraModeButton=$("liveCameraMode"),screenModeButton=$("liveScreenMode"),bothModeButton=$("liveBothMode"),cameraDevice=$("liveCameraDevice"),refreshDevices=$("liveRefreshDevices");
   if(cameraModeButton)cameraModeButton.onclick=function(){
     liveCaptureMode="camera";
     cameraModeButton.classList.add("active");screenModeButton&&screenModeButton.classList.remove("active");
@@ -1292,9 +1320,15 @@ function openLiveStudio(title){
   };
   if(screenModeButton)screenModeButton.onclick=function(){
     liveCaptureMode="screen";
-    screenModeButton.classList.add("active");cameraModeButton&&cameraModeButton.classList.remove("active");
+    screenModeButton.classList.add("active");cameraModeButton&&cameraModeButton.classList.remove("active");bothModeButton&&bothModeButton.classList.remove("active");
     $("liveDeviceRow")&&$("liveDeviceRow").classList.add("hidden");
     if(window.__novaLive&&window.__novaLive.stream)switchLiveSource("screen");
+  };
+  if(bothModeButton)bothModeButton.onclick=function(){
+    liveCaptureMode="both";
+    bothModeButton.classList.add("active");cameraModeButton&&cameraModeButton.classList.remove("active");screenModeButton&&screenModeButton.classList.remove("active");
+    $("liveDeviceRow")&&$("liveDeviceRow").classList.remove("hidden");
+    if(window.__novaLive&&window.__novaLive.stream)switchLiveSource("both");
   };
   if(cameraDevice)cameraDevice.onchange=function(){
     liveCameraDeviceId=cameraDevice.value||"";
