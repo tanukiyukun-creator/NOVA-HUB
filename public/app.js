@@ -1183,22 +1183,42 @@ async function getLiveStream(mode,deviceId){
     var canvas=document.createElement("canvas"),ctx=canvas.getContext("2d"),screenVideo=document.createElement("video"),cameraVideo=document.createElement("video");
     screenVideo.srcObject=screen;cameraVideo.srcObject=camera;screenVideo.muted=true;cameraVideo.muted=true;screenVideo.playsInline=true;cameraVideo.playsInline=true;
     await Promise.all([screenVideo.play().catch(function(){}),cameraVideo.play().catch(function(){})]);
+    var drawTimer=null,drawRunning=true;
     function draw(){
-      if(!screenVideo.videoWidth||!screenVideo.videoHeight){requestAnimationFrame(draw);return;}
+      if(!drawRunning)return;
+      if(!screenVideo.videoWidth||!screenVideo.videoHeight){
+        if(document.visibilityState==="hidden")drawTimer=setTimeout(draw,250);
+        else requestAnimationFrame(draw);
+        return;
+      }
       canvas.width=screenVideo.videoWidth;canvas.height=screenVideo.videoHeight;
       ctx.drawImage(screenVideo,0,0,canvas.width,canvas.height);
       var cw=Math.max(180,Math.round(canvas.width*0.22)),ch=Math.round(cw*(cameraVideo.videoHeight||9)/(cameraVideo.videoWidth||16));
       var margin=Math.max(16,Math.round(canvas.width*0.025)),x=canvas.width-cw-margin,y=canvas.height-ch-margin;
       ctx.save();ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,cw,ch,Math.max(10,cw*0.06)):ctx.rect(x,y,cw,ch);ctx.clip();
-      ctx.drawImage(cameraVideo,x,y,cw,ch);ctx.restore();
-      requestAnimationFrame(draw);
+      if(cameraVideo.readyState>=2)ctx.drawImage(cameraVideo,x,y,cw,ch);
+      ctx.restore();
+      if(document.visibilityState==="hidden")drawTimer=setTimeout(draw,250);
+      else requestAnimationFrame(draw);
     }
+    function restartBothDraw(){
+      if(!drawRunning)return;
+      if(drawTimer){clearTimeout(drawTimer);drawTimer=null;}
+      if(document.visibilityState==="hidden")drawTimer=setTimeout(draw,50);
+      else requestAnimationFrame(draw);
+    }
+    document.addEventListener("visibilitychange",restartBothDraw);
     draw();
+    var stopBothDraw=function(){
+      drawRunning=false;
+      if(drawTimer){clearTimeout(drawTimer);drawTimer=null;}
+      document.removeEventListener("visibilitychange",restartBothDraw);
+    };
     var mixed=canvas.captureStream(30);
     screen.getAudioTracks().forEach(function(t){mixed.addTrack(t);});
     if(!screen.getAudioTracks().length)camera.getAudioTracks().forEach(function(t){mixed.addTrack(t);});
     mixed._novaSources=[screen,camera];
-    mixed._novaCleanup=function(){screenVideo.pause();cameraVideo.pause();screen.getTracks().forEach(function(t){try{t.stop();}catch(e){}});camera.getTracks().forEach(function(t){try{t.stop();}catch(e){}});};
+    mixed._novaCleanup=function(){stopBothDraw();screenVideo.pause();cameraVideo.pause();screen.getTracks().forEach(function(t){try{t.stop();}catch(e){}});camera.getTracks().forEach(function(t){try{t.stop();}catch(e){}});};
     var screenVideoTrack=screen.getVideoTracks()[0];
     if(screenVideoTrack)screenVideoTrack.onended=function(){if(window.__novaLive&&!window.__novaLive.switching)switchLiveSource("camera");};
     return mixed;
