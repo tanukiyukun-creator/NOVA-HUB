@@ -1349,11 +1349,24 @@ server.on("upgrade",(req,socket,head)=>{
   liveWss.handleUpgrade(req,socket,head,ws=>{ws.room=m[1];ws.id=id();ws.role="viewer";liveWss.emit("connection",ws,req);});
 });
 const liveChatHistory=new Map();
+function broadcastLiveViewerCount(room){
+  const peers=liveRooms.get(room);
+  if(!peers)return;
+  let count=0;
+  for(const peer of peers){
+    if(peer.role==="viewer"&&peer.readyState===WebSocket.OPEN)count++;
+  }
+  const payload=JSON.stringify({type:"viewerCount",count});
+  for(const peer of peers){
+    if(peer.readyState===WebSocket.OPEN)peer.send(payload);
+  }
+}
 liveWss.on("connection",(ws)=>{
   const room=ws.room;
   if(!liveRooms.has(room))liveRooms.set(room,new Set());
   if(!liveChatHistory.has(room))liveChatHistory.set(room,[]);
   const peers=liveRooms.get(room);peers.add(ws);
+  broadcastLiveViewerCount(room);
 
   const history=liveChatHistory.get(room)||[];
   if(history.length&&ws.readyState===WebSocket.OPEN){
@@ -1362,7 +1375,10 @@ liveWss.on("connection",(ws)=>{
 
   ws.on("message",raw=>{
     let msg;try{msg=JSON.parse(raw.toString())}catch{return}
-    if(msg.type==="host")ws.role="host";
+    if(msg.type==="host"){
+      ws.role="host";
+      broadcastLiveViewerCount(room);
+    }
     if(msg.type==="chat"){
       const history=liveChatHistory.get(room)||[];
       history.push({
@@ -1389,6 +1405,8 @@ liveWss.on("connection",(ws)=>{
     if(!peers.size){
       liveRooms.delete(room);
       liveChatHistory.delete(room);
+    }else{
+      broadcastLiveViewerCount(room);
     }
   });
 });
