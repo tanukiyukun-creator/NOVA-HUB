@@ -1128,8 +1128,8 @@ async function featureOpen(kind){
       feature("ライブ配信を始める",'<div class="liveSetup"><div class="eyebrow">GO LIVE</div><h3>ライブ配信を設定</h3><p class="muted">YouTubeのライブ配信のように、配信前にタイトル・説明・サムネイル・配信方法を設定します。</p><label>配信タイトル<input id="liveTitle" maxlength="120" placeholder="配信タイトル"></label><label>説明<textarea id="liveDesc" maxlength="2000" placeholder="配信について"></textarea></label><label class="liveThumbPicker"><span>🖼️ 配信サムネイル（任意）</span><input id="liveThumbnail" type="file" accept="image/*"><small>設定しない場合はプレイヤーのアイコンがサムネイルになります。</small></label><div class="liveSetupBlock"><strong>配信方法</strong><p class="muted">カメラまたは画面共有を選択できます。配信開始後も切り替えられます。</p><div class="liveModeRow"><button id="liveCameraMode" type="button" class="liveMode active">📷 カメラ</button><button id="liveScreenMode" type="button" class="liveMode">🖥️ 画面共有</button><button id="liveBothMode" type="button" class="liveMode">🖥️＋📷 両方</button></div><div id="liveDeviceRow" class="liveDeviceRow"><label>カメラ<select id="liveCameraDevice"><option value="">自動選択</option></select></label><button id="liveRefreshDevices" type="button" class="ghost">🔄 カメラ更新</button></div></div><button id="liveStart" class="primary">🔴 配信を開始</button><p id="liveMsg"></p></div>');
       $("liveStart").onclick=startLive;
       $("liveCameraMode").onclick=function(){liveCaptureMode="camera";$("liveCameraMode").classList.add("active");$("liveScreenMode").classList.remove("active");$("liveBothMode")&&$("liveBothMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");};
-      $("liveScreenMode").onclick=function(){liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveBothMode")&&$("liveBothMode").classList.remove("active");$("liveDeviceRow").classList.add("hidden");};
-      $("liveBothMode").onclick=function(){liveCaptureMode="both";$("liveBothMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveScreenMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");};
+      $("liveScreenMode").onclick=function(){if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$("liveMsg").textContent="⚠️ この端末・ブラウザでは画面共有に対応していません。";return;}liveCaptureMode="screen";$("liveScreenMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveBothMode")&&$("liveBothMode").classList.remove("active");$("liveDeviceRow").classList.add("hidden");};
+      $("liveBothMode").onclick=function(){if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$("liveMsg").textContent="⚠️ この端末・ブラウザでは画面共有＋カメラに対応していません。";return;}liveCaptureMode="both";$("liveBothMode").classList.add("active");$("liveCameraMode").classList.remove("active");$("liveScreenMode").classList.remove("active");$("liveDeviceRow").classList.remove("hidden");};
       $("liveRefreshDevices").onclick=loadLiveCameraDevices;
       $("liveCameraDevice").onchange=function(){liveCameraDeviceId=$("liveCameraDevice").value||"";};
       loadLiveCameraDevices();
@@ -1157,10 +1157,12 @@ async function loadLiveCameraDevices(){
     if(current&&cameras.some(function(d){return d.deviceId===current;}))select.value=current;
   }catch(e){}
 }
-function appendLiveHostChat(user,text){
+function appendLiveHostChat(user,text,id){
   var list=$("liveHostChatList");if(!list)return;
-  var avatar=user&&user.avatarUrl?String(user.avatarUrl):"";var name=user&&user.name?String(user.name):"user";
-  list.insertAdjacentHTML("beforeend",'<div class="liveChatMessage liveChatUserMessage">'+(avatar?'<img class="liveChatAvatar" src="'+esc(avatar)+'" alt="">':'<div class="liveChatAvatarFallback">👤</div>')+'<div><b>'+esc(name)+'</b><p>'+esc(text||"")+'</p></div></div>');
+  var avatar=user&&user.avatarUrl?String(user.avatarUrl):"";var name=user&&user.name?String(user.name):"user";var uid=user&&user.userId?String(user.userId):"";var safeId=id?String(id):"";
+  var controls=safeId?'<span class="liveHostCommentActions"><button type="button" class="ghost liveCommentDeleteBtn" data-comment-id="'+esc(safeId)+'">削除</button><button type="button" class="ghost liveCommentBanBtn" data-comment-user="'+esc(uid||name)+'">BAN</button></span>':"";
+  list.insertAdjacentHTML("beforeend",'<div class="liveChatMessage liveChatUserMessage" data-live-comment-id="'+esc(safeId)+'">'+(avatar?'<img class="liveChatAvatar" src="'+esc(avatar)+'" alt="">':'<div class="liveChatAvatarFallback">👤</div>')+'<div class="liveHostCommentBody"><div class="liveHostCommentTop"><b>'+esc(name)+'</b>'+controls+'</div><p>'+esc(text||"")+'</p></div></div>');
+  list.querySelectorAll("[data-comment-id]").forEach(function(btn){if(btn.dataset.bound==="1")return;btn.dataset.bound="1";btn.onclick=function(){var live=window.__novaLive;if(!live||!live.ws||live.ws.readyState!==WebSocket.OPEN)return;if(btn.classList.contains("liveCommentDeleteBtn"))live.ws.send(JSON.stringify({type:"commentDelete",id:btn.dataset.commentId}));else{if(!confirm("このユーザーをこのライブ中だけコメントBANしますか？"))return;live.ws.send(JSON.stringify({type:"commentBan",userId:btn.dataset.commentUser,user:btn.dataset.commentUser}));btn.textContent="BAN済み";btn.disabled=true;}};});
   var count=$("liveHostChatCount");if(count)count.textContent=String(list.children.length);
   list.scrollTop=list.scrollHeight;
 }
@@ -1168,7 +1170,7 @@ function sendLiveHostChat(){
   var live=window.__novaLive,i=$("liveHostChatInput");
   if(!live||!live.ws||live.ws.readyState!==WebSocket.OPEN||!i||!i.value.trim())return;
   var t=i.value.trim().slice(0,200),u=me&&me.username?me.username:"user";
-  live.ws.send(JSON.stringify({type:"chat",user:u,avatarUrl:me&&me.avatarUrl?me.avatarUrl:"",text:t}));appendLiveHostChat({name:u,avatarUrl:me&&me.avatarUrl?me.avatarUrl:""},t);i.value="";
+  live.ws.send(JSON.stringify({type:"chat",user:u,userId:me&&me.id?me.id:"",avatarUrl:me&&me.avatarUrl?me.avatarUrl:"",text:t}));i.value="";
 }
 async function getLiveStream(mode,deviceId){
   if(!navigator.mediaDevices)throw new Error("このブラウザではカメラ・画面共有に対応していません");
@@ -1341,12 +1343,14 @@ function openLiveStudio(title){
     if(window.__novaLive&&window.__novaLive.stream)switchLiveSource("camera");
   };
   if(screenModeButton)screenModeButton.onclick=function(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$("liveMsg").textContent="⚠️ この端末・ブラウザでは画面共有に対応していません。";return;}
     liveCaptureMode="screen";
     screenModeButton.classList.add("active");cameraModeButton&&cameraModeButton.classList.remove("active");bothModeButton&&bothModeButton.classList.remove("active");
     $("liveDeviceRow")&&$("liveDeviceRow").classList.add("hidden");
     if(window.__novaLive&&window.__novaLive.stream)switchLiveSource("screen");
   };
   if(bothModeButton)bothModeButton.onclick=function(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$("liveMsg").textContent="⚠️ この端末・ブラウザでは画面共有＋カメラに対応していません。";return;}
     liveCaptureMode="both";
     bothModeButton.classList.add("active");cameraModeButton&&cameraModeButton.classList.remove("active");screenModeButton&&screenModeButton.classList.remove("active");
     $("liveDeviceRow")&&$("liveDeviceRow").classList.remove("hidden");
@@ -1362,9 +1366,9 @@ function openLiveStudio(title){
   };
   var liveButtons=document.createElement("div");
   liveButtons.className="liveStudioQuickControls";
-  liveButtons.innerHTML="<button type=\"button\" id=\"liveVideoToggle\" class=\"ghost\">📹 画面OFF</button><button type=\"button\" id=\"liveAudioToggle\" class=\"ghost\">🎙️ ボイスOFF</button>";
+  liveButtons.innerHTML='<button type="button" id="liveVideoToggle" class="ghost">📹 画面OFF</button><button type="button" id="liveAudioToggle" class="ghost">🎙️ ボイスOFF</button><button type="button" id="liveCommentsToggle" class="ghost">💬 コメントON</button>';
   controls.appendChild(liveButtons);
-  var videoToggle=$("liveVideoToggle"),audioToggle=$("liveAudioToggle");
+  var videoToggle=$("liveVideoToggle"),audioToggle=$("liveAudioToggle"),commentsToggle=$("liveCommentsToggle"),commentsEnabled=true;
   var livePaused=false;
   var liveVideoOff=false;
   function liveProfileUrl(){return me&&me.avatarUrl?"/api/profile/"+encodeURIComponent(me.username)+"/avatar":"";}
@@ -1396,6 +1400,12 @@ function openLiveStudio(title){
     var live=window.__novaLive;if(!live||!live.stream)return;
     var tracks=live.stream.getAudioTracks(),enabled=tracks.some(function(t){return t.enabled;});
     tracks.forEach(function(t){t.enabled=!enabled;});audioToggle.textContent=enabled?"🎙️ ボイスON":"🎙️ ボイスOFF";
+  };
+  if(commentsToggle)commentsToggle.onclick=function(){
+    var live=window.__novaLive;if(!live||!live.ws||live.ws.readyState!==WebSocket.OPEN)return;
+    commentsEnabled=!commentsEnabled;live.ws.send(JSON.stringify({type:"commentToggle",enabled:commentsEnabled}));
+    commentsToggle.textContent=commentsEnabled?"💬 コメントON":"💬 コメントOFF";
+    var ci=$("liveHostChatInput"),cs=$("liveHostChatSend");if(ci)ci.disabled=!commentsEnabled;if(cs)cs.disabled=!commentsEnabled;
   };
   pauseButton.onclick=function(){
     var live=window.__novaLive;if(!live||!live.stream)return;
@@ -1433,7 +1443,7 @@ function endLiveOnPageExit(){
   var live=window.__novaLive;if(!live||!live.room)return;
   try{var blob=new Blob([JSON.stringify({room:live.room})],{type:"application/json"});if(navigator.sendBeacon)navigator.sendBeacon("/api/live/end",blob);}catch(e){}
 }
-window.addEventListener("pagehide",endLiveOnPageExit);
+// pagehideは最小化・タブ切替でも発火するため、配信終了には使わない。
 window.addEventListener("beforeunload",endLiveOnPageExit);
 
 async function startLive(){
@@ -1457,7 +1467,7 @@ async function startLive(){
     msg.textContent=liveCaptureMode==="screen"?"🔴 配信中（画面共有）":liveCaptureMode==="both"?"🔴 配信中（画面共有＋カメラ）":"🔴 配信中（カメラ）";
     var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(d.room)),peers={};
     var iceConfig=await api("/api/live/config"),iceServers=Array.isArray(iceConfig.iceServers)&&iceConfig.iceServers.length?iceConfig.iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun.cloudflare.com:3478"}];
-    ws.onopen=function(){ws.send(JSON.stringify({type:"host"}));};
+    ws.onopen=function(){ws.send(JSON.stringify({type:"host",userId:me&&me.id?me.id:"",user:me&&me.username?me.username:""}));};
     ws.onmessage=function(ev){
       var m;try{m=JSON.parse(ev.data)}catch{return};
       if(m.type==="join")makeHostPeer(m.from);
@@ -1471,8 +1481,11 @@ async function startLive(){
       var hostCount=$("liveHostViewerCount");if(hostCount)hostCount.textContent="👥 "+viewerCount;
       var viewerCountEl=$("liveViewerCount");if(viewerCountEl)viewerCountEl.textContent="👥 "+viewerCount;
     }else if(m.type==="chatHistory"){
-        if(Array.isArray(m.messages))m.messages.forEach(function(x){appendLiveHostChat({name:x.user,avatarUrl:x.avatarUrl},x.text);});
-      }else if(m.type==="chat")appendLiveHostChat({name:m.user,avatarUrl:m.avatarUrl},m.text);
+        if(Array.isArray(m.messages))m.messages.forEach(function(x){appendLiveHostChat({name:x.user,userId:x.userId,avatarUrl:x.avatarUrl},x.text,x.id);});
+      }else if(m.type==="chatAck")appendLiveHostChat({name:m.user,userId:m.userId,avatarUrl:m.avatarUrl},m.text,m.id);
+      else if(m.type==="chat")appendLiveHostChat({name:m.user,userId:m.userId,avatarUrl:m.avatarUrl},m.text,m.id);
+      else if(m.type==="commentDelete"){var d=document.querySelector('[data-live-comment-id="'+esc(String(m.id||""))+'"]');if(d)d.remove();}
+      else if(m.type==="commentsState"){commentsEnabled=m.enabled!==false;if(commentsToggle)commentsToggle.textContent=commentsEnabled?"💬 コメントON":"💬 コメントOFF";}
     };
     async function makeHostPeer(pid){
       if(peers[pid])try{peers[pid].close()}catch(e){}
