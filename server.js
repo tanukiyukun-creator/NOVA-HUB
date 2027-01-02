@@ -1359,6 +1359,7 @@ server.on("upgrade",(req,socket,head)=>{
 });
 const liveChatHistory=new Map();
 const liveMeta=new Map();
+const liveHostDisconnectTimers=new Map();
 function broadcastLiveViewerCount(room){
   const peers=liveRooms.get(room);
   if(!peers)return;
@@ -1392,6 +1393,7 @@ liveWss.on("connection",(ws)=>{
     if(msg.type==="host"){
       ws.role="host";
       meta.hostUserId=String(msg.userId||"");
+      const pending=liveHostDisconnectTimers.get(room);if(pending){clearTimeout(pending);liveHostDisconnectTimers.delete(room);}
       broadcastLiveViewerCount(room);
     }
     if(msg.type==="commentToggle"&&ws.role==="host"){
@@ -1451,16 +1453,33 @@ liveWss.on("connection",(ws)=>{
   ws.on("close",async()=>{
     peers.delete(ws);
     if(ws.role==="host"){
-      try{
-        const payload=JSON.stringify({type:"liveEnded"});
-        for(const peer of peers){if(peer.readyState===WebSocket.OPEN)peer.send(payload);}
-        if(useDB)await pool.query("DELETE FROM posts WHERE live_room=$1 AND author_id=(SELECT author_id FROM posts WHERE live_room=$1 LIMIT 1)",[room]);
-      }catch(e){console.error("live host cleanup error:",e);}
+      // 一時的なWi-Fi切断・バックグラウンド化などでWebSocketが切れても、
+      // 20秒以内の再接続ならライブを維持する。
+      const oldTimer=liveHostDisconnectTimers.get(room);if(oldTimer)clearTimeout(oldTimer);
+      const timer=setTimeout(async()=>{
+        liveHostDisconnectTimers.delete(room);
+        const currentPeers=liveRooms.get(room);
+        const hasHost=currentPeers&&Array.from(currentPeers).some(x=>x.role==="host"&&x.readyState===WebSocket.OPEN);
+        if(hasHost)return;
+        try{
+          const peersNow=liveRooms.get(room);
+          const payload=JSON.stringify({type:"liveEnded"});
+          if(peersNow)for(const peer of peersNow){if(peer.readyState===WebSocket.OPEN)peer.send(payload);}
+          if(useDB)await pool.query("DELETE FROM posts WHERE live_room=$1",[room]);
+        }catch(e){console.error("live host delayed cleanup error:",e);}
+        if(!liveRooms.get(room)||liveRooms.get(room).size===0){
+          liveRooms.delete(room);liveChatHistory.delete(room);liveMeta.delete(room);
+        }
+      },20000);
+      liveHostDisconnectTimers.set(room,timer);
     }
     if(!peers.size){
-      liveRooms.delete(room);
-      liveChatHistory.delete(room);
-      liveMeta.delete(room);
+      // ホストが一時的に切断している間は、遅延クリーンアップに任せる。
+      if(!liveHostDisconnectTimers.has(room)){
+        liveRooms.delete(room);
+        liveChatHistory.delete(room);
+        liveMeta.delete(room);
+      }
     }else{
       broadcastLiveViewerCount(room);
     }
