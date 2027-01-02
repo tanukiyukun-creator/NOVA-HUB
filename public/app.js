@@ -1310,7 +1310,7 @@ function openLiveStudio(title){
     videoArea.appendChild(video);
   }
   var controls=overlay.querySelector(".liveStudioControls");
-  ["liveMsg","liveCameraMode","liveScreenMode","liveDeviceRow","liveStart"].forEach(function(id){var el=$(id);if(el)controls.appendChild(el);});
+  ["liveMsg","liveCameraMode","liveScreenMode","liveBothMode","liveDeviceRow","liveStart"].forEach(function(id){var el=$(id);if(el)controls.appendChild(el);});
   // 配信中は「カメラ」「画面共有」を押した瞬間に映像ソースを切り替える。
   // 配信前は従来どおり、次回の配信方法を選択するだけにする。
   var cameraModeButton=$("liveCameraMode"),screenModeButton=$("liveScreenMode"),bothModeButton=$("liveBothMode"),cameraDevice=$("liveCameraDevice"),refreshDevices=$("liveRefreshDevices");
