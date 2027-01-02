@@ -1494,10 +1494,26 @@ async function startLive(){
       pc.onconnectionstatechange=function(){if(pc.connectionState==="connected")msg.textContent="🔴 配信中（視聴者と接続済み）";if(pc.connectionState==="failed")msg.textContent="🔴 配信中（視聴者との接続に失敗しました）";};
       var offer=await pc.createOffer();await pc.setLocalDescription(offer);if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"offer",sdp:pc.localDescription,to:pid}));
     }
-    window.__novaLive={room:d.room,ws:ws,stream:stream,peers:peers,postId:d.postId,switching:false};
+    window.__novaLive={room:d.room,ws:ws,stream:stream,peers:peers,postId:d.postId,switching:false,ending:false};
+    var hostReconnectTimer=null,hostOpenHandler=ws.onopen,hostMessageHandler=ws.onmessage;
+    function reconnectHostSignaling(){
+      var live=window.__novaLive;if(!live||live.ending||hostReconnectTimer)return;
+      msg.textContent="🟡 配信通信を復旧しています…";
+      hostReconnectTimer=setTimeout(function(){
+        hostReconnectTimer=null;
+        var liveNow=window.__novaLive;if(!liveNow||liveNow.ending)return;
+        var nw=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(liveNow.room));
+        nw.onopen=hostOpenHandler;nw.onmessage=hostMessageHandler;
+        nw.onclose=function(){reconnectHostSignaling();};
+        nw.onerror=function(){};
+        liveNow.ws=nw;ws=nw;
+      },1000);
+    }
+    ws.onclose=function(){reconnectHostSignaling();};
+    ws.onerror=function(){msg.textContent="🟡 配信通信を復旧しています…";};
     $("liveStart").textContent="⏹ 配信を終了";
     $("liveStart").onclick=async function(){
-      var live=window.__novaLive;if(!live)return;$("liveStart").disabled=true;
+      var live=window.__novaLive;if(!live)return;live.ending=true;if(hostReconnectTimer){clearTimeout(hostReconnectTimer);hostReconnectTimer=null;}$("liveStart").disabled=true;
       for(var k in peers)try{peers[k].close()}catch(e){} if(live.stream._novaCleanup)try{live.stream._novaCleanup();}catch(e){} live.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});try{ws.close()}catch(e){}
       try{await api("/api/live/end",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({room:d.room})});}catch(e){}
       try{await api("/api/posts/"+encodeURIComponent(d.postId),{method:"DELETE"});}catch(e){}
