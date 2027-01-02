@@ -1534,7 +1534,7 @@ async function openLiveViewer(p){
   }
   ws.onopen=function(){
     status.textContent="🔴 配信を探しています…";
-    ws.send(JSON.stringify({type:"join"}));
+    ws.send(JSON.stringify({type:"join",userId:me&&me.id?me.id:"",user:me&&me.username?me.username:""}));
     if(typeof updateLiveChatInputState==="function")updateLiveChatInputState();
   };
   ws.onmessage=async function(ev){
@@ -1572,9 +1572,10 @@ async function openLiveViewer(p){
         pc.onconnectionstatechange=function(){
           if(pc.connectionState==="connected")status.textContent="🔴 LIVE";
           else if(pc.connectionState==="connecting")status.textContent="🔴 接続中…";
-          else if(pc.connectionState==="failed")status.textContent="⚠️ 接続できませんでした";
-          else if(pc.connectionState==="disconnected")status.textContent="⚠️ 接続が切れました";
+          else if(pc.connectionState==="failed"){status.textContent="🟡 通信を復旧しています…";try{pc.restartIce();}catch(e){}}
+          else if(pc.connectionState==="disconnected")status.textContent="🟡 通信が一時的に不安定です…";
         };
+        pc.oniceconnectionstatechange=function(){if(pc.iceConnectionState==="failed"){try{pc.restartIce();}catch(e){}}};
         await pc.setRemoteDescription(m.sdp);
         remoteDescriptionSet=true;
         addPendingIce();
@@ -1606,8 +1607,15 @@ async function openLiveViewer(p){
         historyList.scrollTop=historyList.scrollHeight;
         var historyCount=$("liveChatCount");if(historyCount)historyCount.textContent=String(historyList.children.length);
       }
+    }else if(m.type==="commentsState"){
+      var ce=m.enabled!==false;if(liveChatInput){liveChatInput.disabled=!me||!ce||ws.readyState!==WebSocket.OPEN;liveChatInput.placeholder=!me?"ログインするとコメントできます":(ce?"コメントを入力":"コメントOFF");}if(liveChatSend)liveChatSend.disabled=!me||!ce||ws.readyState!==WebSocket.OPEN;
+    }else if(m.type==="chatError"){
+      if(status)status.textContent=m.reason==="banned"?"🚫 このライブではコメントできません":"💬 コメントは現在OFFです";
+    }else if(m.type==="commentDelete"){
+      var deleted=document.querySelector('[data-live-comment-id="'+esc(String(m.id||""))+'"]');if(deleted)deleted.remove();
+      var dc=$("liveChatCount"),dl=$("liveChatList");if(dc&&dl)dc.textContent=String(dl.children.length);
     }else if(m.type==="chat"){
-      var chatList=$("liveChatList");if(chatList){var avatar=m.avatarUrl?String(m.avatarUrl):"";var name=m.user?String(m.user):"user";chatList.insertAdjacentHTML("beforeend",'<div class="liveChatMessage liveChatUserMessage">'+(avatar?'<img class="liveChatAvatar" src="'+esc(avatar)+'" alt="">':'<div class="liveChatAvatarFallback">👤</div>')+'<div><b>'+esc(name)+'</b><p>'+esc(m.text||"")+'</p></div></div>');chatList.scrollTop=chatList.scrollHeight;var count=$("liveChatCount");if(count)count.textContent=String(chatList.children.length);}
+      var chatList=$("liveChatList");if(chatList){var avatar=m.avatarUrl?String(m.avatarUrl):"";var name=m.user?String(m.user):"user";chatList.insertAdjacentHTML("beforeend",'<div class="liveChatMessage liveChatUserMessage" data-live-comment-id="'+esc(String(m.id||""))+'">'+(avatar?'<img class="liveChatAvatar" src="'+esc(avatar)+'" alt="">':'<div class="liveChatAvatarFallback">👤</div>')+'<div><b>'+esc(name)+'</b><p>'+esc(m.text||"")+'</p></div></div>');chatList.scrollTop=chatList.scrollHeight;var count=$("liveChatCount");if(count)count.textContent=String(chatList.children.length);}
     }
   };
   ws.onerror=function(){status.textContent="⚠️ ライブ通信に接続できませんでした";updateLiveChatInputState();};
@@ -1625,7 +1633,7 @@ async function openLiveViewer(p){
   };
   var liveChatInput=$("liveChatInput"),liveChatSend=$("liveChatSend");
   function updateLiveChatInputState(){
-    var connected=ws.readyState===WebSocket.OPEN;
+    var connected=ws&&ws.readyState===WebSocket.OPEN;
     if(liveChatInput){
       liveChatInput.disabled=!me||!connected;
       liveChatInput.placeholder=!me?"ログインするとコメントできます":(connected?"コメントを入力":"接続中…");
@@ -1641,7 +1649,7 @@ async function openLiveViewer(p){
       if(status)status.textContent="⚠️ コメントサーバーに接続中です…";
       return;
     }
-    ws.send(JSON.stringify({type:"chat",user:me.username,avatarUrl:me.avatarUrl||"",text:t}));
+    ws.send(JSON.stringify({type:"chat",user:me.username,userId:me.id||"",avatarUrl:me.avatarUrl||"",text:t}));
     var chatList=$("liveChatList");
     if(chatList){
       var avatar=me.avatarUrl?String(me.avatarUrl):"";
