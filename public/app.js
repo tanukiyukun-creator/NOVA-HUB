@@ -1515,6 +1515,7 @@ async function openLiveViewer(p){
   body.innerHTML='<div class="liveViewer"><div class="liveViewerVideo"><video id="liveRemote" autoplay playsinline controls poster="'+esc(p.thumbnailUrl||p.avatarUrl||"")+'"></video><div id="liveConnectionStatus" class="liveBadge">🔴 接続中…</div><div id="liveViewerCount" style="position:absolute;top:12px;right:12px;z-index:8;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.68);color:#fff;font-weight:700;white-space:nowrap;">👥 0</div></div><div class="liveChat"><div class="liveChatHead"><div><b>💬 ライブコメント</b><small>配信中のコメント</small></div><span id="liveChatCount">0</span></div><div id="liveChatList" class="liveChatList"></div><div class="liveChatForm"><input id="liveChatInput" maxlength="200" placeholder="コメントを入力"><button id="liveChatSend">送信</button></div></div></div>';
   modal.classList.remove("hidden");document.body.classList.add("viewerOpen");
   var remote=$("liveRemote"),status=$("liveConnectionStatus");
+  var viewerClosing=false,liveEnded=false,reconnectTimer=null;
   var ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/live/"+encodeURIComponent(p.liveRoom));
   var pc=null,remoteDescriptionSet=false,pendingIce=[];
   var iceServers=[
@@ -1538,6 +1539,20 @@ async function openLiveViewer(p){
   };
   ws.onmessage=async function(ev){
     var m;try{m=JSON.parse(ev.data)}catch{return};
+    if(m.type==="liveEnded"){
+      liveEnded=true;
+      status.textContent="⚫ 配信終了";
+      var box=remote.parentElement,ov=box&&box.querySelector(".liveEndedOverlay");
+      if(box&&!ov){
+        ov=document.createElement("div");ov.className="liveEndedOverlay";
+        var av=p.avatarUrl?String(p.avatarUrl):"";
+        ov.innerHTML=(av?"<img src=\""+esc(av)+"\" alt=\"\">":"<div class=\"liveEndedOverlayIcon\">👤</div>")+"<b>このライブは終了しました</b><small>配信者がライブを終了しました。</small><button type=\"button\" id=\"liveEndedBackBtn\">ホームへ戻る</button>";
+        box.appendChild(ov);
+        $("liveEndedBackBtn").onclick=function(){viewerClosing=true;if(reconnectTimer)clearTimeout(reconnectTimer);closeWork();};
+      }
+      var ei=$("liveChatInput"),es=$("liveChatSend");if(ei)ei.disabled=true;if(es)es.disabled=true;
+      return;
+    }
     if(m.type==="offer"){
       try{
         if(pc)try{pc.close()}catch(e){}
@@ -1596,7 +1611,18 @@ async function openLiveViewer(p){
     }
   };
   ws.onerror=function(){status.textContent="⚠️ ライブ通信に接続できませんでした";updateLiveChatInputState();};
-  ws.onclose=function(){status.textContent="⚫ 配信が終了しました";updateLiveChatInputState();};
+  ws.onclose=function(){
+    if(viewerClosing||liveEnded){updateLiveChatInputState();return;}
+    status.textContent="🟡 通信が切れました。自動再接続中…";
+    updateLiveChatInputState();
+    if(reconnectTimer)return;
+    reconnectTimer=setTimeout(function(){
+      reconnectTimer=null;
+      if(viewerClosing||liveEnded)return;
+      closeWork();
+      openLiveViewer(p);
+    },1500);
+  };
   var liveChatInput=$("liveChatInput"),liveChatSend=$("liveChatSend");
   function updateLiveChatInputState(){
     var connected=ws.readyState===WebSocket.OPEN;
@@ -1631,5 +1657,5 @@ async function openLiveViewer(p){
   });
   updateLiveChatInputState();
   try{await api("/api/posts/"+encodeURIComponent(p.id)+"/view");await api("/api/posts/"+encodeURIComponent(p.id)+"/history",{method:"POST"});}catch(e){}
-  $("viewerBack").onclick=function(){try{ws.close();if(pc)pc.close();}catch(e){}closeWork();};
+  $("viewerBack").onclick=function(){viewerClosing=true;if(reconnectTimer)clearTimeout(reconnectTimer);try{ws.close();if(pc)pc.close();}catch(e){}closeWork();};
 }
