@@ -1410,3 +1410,39 @@ body.liveStudioOpen{overflow:hidden}
   flex:0 0 auto;
   box-sizing:border-box;
 }
+
+
+/* Live mobile/iPad: keep the chat panel fixed while only the message list scrolls */
+@media (max-width:900px){
+  .liveViewer{
+    height:100%;
+    min-height:0;
+    overflow:hidden;
+    grid-template-rows:minmax(0,52dvh) minmax(0,1fr);
+  }
+  .liveChat{
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow:hidden!important;
+  }
+  .liveChatList{
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+    flex:1 1 auto!important;
+  }
+}
+@media (max-width:600px){
+  .liveViewer{
+    grid-template-rows:minmax(0,46dvh) minmax(0,1fr);
+  }
+  .liveChat{
+    min-height:0!important;
+  }
+  .liveChatList{
+    min-height:0!important;
+  }
+}
