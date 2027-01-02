@@ -1434,6 +1434,7 @@ liveWss.on("connection",(ws)=>{
       history.push(item);
       if(history.length>200)history.splice(0,history.length-200);
       liveChatHistory.set(room,history);
+      if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"chatAck",id:item.id,user:item.user,userId:item.userId,avatarUrl:item.avatarUrl,text:item.text}));
       for(const peer of peers){
         if(peer===ws||peer.readyState!==WebSocket.OPEN)continue;
         if(msg.to&&msg.to!==peer.id)continue;
